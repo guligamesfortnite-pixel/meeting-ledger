@@ -1,0 +1,4 @@
+sourcemap.json
+*.lock
+build/*
+!build/TidesOfInfamy.rbxl

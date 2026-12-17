@@ -1,0 +1,39 @@
+{
+  "name": "TidesOfInfamy",
+  "tree": {
+    "$className": "DataModel",
+    "ReplicatedStorage": {
+      "Shared": { "$path": "src/shared" }
+    },
+    "ServerScriptService": {
+      "Server": { "$path": "src/server" }
+    },
+    "StarterPlayer": {
+      "$properties": {
+        "CameraMaxZoomDistance": 70,
+        "CameraMinZoomDistance": 4,
+        "CharacterWalkSpeed": 20,
+        "CharacterUseJumpPower": true,
+        "CharacterJumpPower": 55
+      },
+      "StarterPlayerScripts": {
+        "Client": { "$path": "src/client" }
+      }
+    },
+    "Lighting": {
+      "$properties": {
+        "ClockTime": 14.5,
+        "Brightness": 2.4,
+        "GlobalShadows": true,
+        "OutdoorAmbient": [0.55, 0.55, 0.6]
+      }
+    },
+    "Players": {
+      "$properties": { "CharacterAutoLoads": true, "RespawnTime": 4 }
+    },
+    "SoundService": {},
+    "Workspace": {
+      "$properties": { "Gravity": 196.2, "StreamingEnabled": false }
+    }
+  }
+}
