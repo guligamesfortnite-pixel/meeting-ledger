@@ -1,0 +1,11 @@
+{
+  "name": "cheese-roller",
+  "version": "1.0.0",
+  "description": "A little mouse, a big wheel of cheese and the live sky over Israel.",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node tools/fairness-test.mjs"
+  }
+}

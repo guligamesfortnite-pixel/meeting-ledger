@@ -1,0 +1,200 @@
+// Turns the course data from logic.js into wooden platforms, traps, crates, forks and cheese.
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import * as tex from './textures.js';
+import { FORK_LEN, clamp } from './logic.js';
+import { wedgeGeometry } from './character.js';
+
+const DEPTH = 3.3;
+
+export function makeMaterials() {
+  const wood = tex.wood(), marble = tex.cheese(), S = THREE.MeshStandardMaterial, P = THREE.MeshPhysicalMaterial;
+  marble.repeat.set(0.6, 0.6);
+  const woodMat = (color) => {
+    const m = new P({ color, map: wood.map, bumpMap: wood.bump, bumpScale: 1.6, roughness: 0.72, clearcoatRoughness: 0.12 });
+    // Each plank samples its own strip of the painted grain.
+    m.onBeforeCompile = (s) => {
+      s.vertexShader = s.vertexShader.replace('#include <uv_vertex>', `#include <uv_vertex>
+        #ifdef USE_INSTANCING
+          vec2 plankShift = vec2(fract(instanceMatrix[3].x * .377 + modelMatrix[3].x * .13), fract(instanceMatrix[3].x * .713));
+          vMapUv = vMapUv * vec2(.3, .8) + plankShift; vBumpMapUv = vBumpMapUv * vec2(.3, .8) + plankShift;
+        #endif`);
+    };
+    return m;
+  };
+  const fur = (color, sheen) => new P({ color, roughness: 0.92, sheen: 0.7, sheenRoughness: 0.45, sheenColor: new THREE.Color(sheen) });
+  const m = {
+    plank: woodMat('#fff0d8'), beam: woodMat('#b97b48'), crate: woodMat('#f0b271'), crateFrame: woodMat('#a5653a'), trapWood: woodMat('#f0594a'), trapPad: new P({ color: '#fff1d2', roughness: 0.5, clearcoat: 0.4 }),
+    nail: new S({ color: '#6d5747', roughness: 0.45, metalness: 0.7 }),
+    stilt: new S({ color: '#a06a40', map: wood.map, roughness: 0.9, alphaMap: tex.fadeDown(), transparent: true, depthWrite: false }),
+    rope: new S({ color: '#d8b98a', roughness: 1 }),
+    metal: new S({ color: '#dfe6ee', roughness: 0.2, metalness: 0.95 }),
+    trapMetal: new S({ color: '#e8b46a', roughness: 0.28, metalness: 0.9 }),
+    red: new P({ color: '#e2483d', roughness: 0.4, clearcoat: 0.6 }),
+    cheese: new P({ color: '#ffc021', map: marble, roughness: 0.36, clearcoat: 0.85, clearcoatRoughness: 0.18, emissive: '#ff9500', emissiveIntensity: 0.05 }),
+    rind: new P({ color: '#ffa81c', roughness: 0.32, clearcoat: 0.9, clearcoatRoughness: 0.15, emissive: '#ff8a00', emissiveIntensity: 0.05 }),
+    cheeseCore: new S({ color: '#b9620a', roughness: 0.6 }),
+    pickup: new P({ color: '#ffc328', roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12, emissive: '#ffa400', emissiveIntensity: 0.28 }),
+    fur: fur('#b8adb0', '#fff2ea'), cream: fur('#fff0df', '#ffffff'), pink: new S({ color: '#ffa9b4', roughness: 0.6 }),
+    earPink: new S({ color: '#ff9fb0', roughness: 0.75 }), nose: new P({ color: '#ff6f8b', roughness: 0.2, clearcoat: 1 }),
+    eye: new P({ color: '#160f14', roughness: 0.06, clearcoat: 1 }), shine: new THREE.MeshBasicMaterial({ color: '#ffffff' }),
+    blush: new S({ color: '#ff9fa6', roughness: 1, transparent: true, opacity: 0.75 }), line: new S({ color: '#4a3036', roughness: 0.8 }),
+    whisker: new S({ color: '#fffaf2', roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.25 }), scarf: new S({ color: '#e5473f', roughness: 0.85 }),
+    puff: new S({ color: '#ffffff', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.12 }),
+    lamp: new S({ color: '#ffe2a0', emissive: '#ffae42', emissiveIntensity: 0.3, roughness: 0.4 }),
+  };
+  m.flags = ['#ef6a5b', '#ffd15c', '#5fb8b0', '#f6a6b2'].map((c) => new S({ color: c, roughness: 0.9, side: THREE.DoubleSide }));
+  const dry = new Map([m.plank, m.beam, m.crate, m.crateFrame, m.trapWood].map((w) => [w, w.color.clone()]));
+  // Rain darkens the wood and gives it a glossy film of water.
+  m.setWeather = (wet, night) => {
+    for (const [w, c] of dry) { w.color.copy(c).multiplyScalar(1 - 0.42 * wet); w.roughness = 0.72 - 0.44 * wet; w.clearcoat = wet; w.envMapIntensity = 1 + wet * 0.9; w.bumpScale = 1.6 - wet * 0.8; }
+    m.lamp.emissiveIntensity = 0.3 + night * 3.4;
+    m.pickup.emissiveIntensity = 0.28 + night * 0.3; m.cheese.emissiveIntensity = m.rind.emissiveIntensity = 0.05 + night * 0.12;
+  };
+  return m;
+}
+
+export class World {
+  constructor(scene, mats) {
+    this.scene = scene; this.m = mats; this.views = new Map(); this.level = null;
+    this.g = {
+      plank: new RoundedBoxGeometry(1, 0.3, DEPTH, 3, 0.07), nail: new THREE.SphereGeometry(0.035, 8, 6), wedge: wedgeGeometry(),
+      stilt: new THREE.CylinderGeometry(0.15, 0.15, 13, 10, 1, true), post: new RoundedBoxGeometry(0.17, 1.25, 0.17, 2, 0.05),
+      ball: new THREE.SphereGeometry(1, 20, 14), box: new RoundedBoxGeometry(1, 1, 1, 3, 0.06), flag: new THREE.BufferGeometry(),
+    };
+    this.g.flag.setAttribute('position', new THREE.Float32BufferAttribute([-0.15, 0, 0, 0.15, 0, 0, 0, -0.32, 0], 3)); this.g.flag.computeVertexNormals();
+    this.shared = new Set(Object.values(this.g));
+  }
+
+  setLevel(level) { for (const [id, v] of this.views) this.drop(id, v); this.level = level; }
+  drop(id, v) {
+    this.scene.remove(v.obj); this.views.delete(id);
+    v.obj.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !this.shared.has(o.geometry)) o.geometry.dispose(); });
+  }
+
+  sync() {
+    const L = this.level, alive = new Set();
+    const need = (list, make) => { for (const o of list) { alive.add(o.id); if (!this.views.has(o.id)) { const v = { obj: make(o), data: o }; this.views.set(o.id, v); this.scene.add(v.obj); } } };
+    need(L.solids, (s) => (s.type === 'crate' ? this.crate(s) : this.platform(s)));
+    need(L.traps, (t) => this.trap(t)); need(L.forks, (f) => this.fork(f)); need(L.cheeses, (c) => this.pickup(c));
+    for (const [id, v] of this.views) if (!alive.has(id)) this.drop(id, v);
+  }
+
+  mesh(geo, mat, p, s, cast = true) {
+    const o = new THREE.Mesh(geo, mat); o.position.set(...p); if (s) o.scale.set(...s); o.castShadow = cast; o.receiveShadow = true; return o;
+  }
+
+  platform(s) {
+    const g = new THREE.Group(), len = s.x1 - s.x0, n = Math.max(3, Math.round(len / 0.78)), w = len / n, m = this.m;
+    const mat4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
+    const planks = new THREE.InstancedMesh(this.g.plank, m.plank, n), nails = new THREE.InstancedMesh(this.g.nail, m.nail, n * 2);
+    for (let i = 0; i < n; i++) {
+      const x = (i + 0.5) * w, r = Math.random(), z = (Math.random() - 0.5) * 0.16;
+      e.set(0, (Math.random() - 0.5) * 0.02 + (r > 0.5 ? Math.PI : 0), (Math.random() - 0.5) * 0.014);
+      mat4.compose(new THREE.Vector3(x, -0.16 + Math.random() * 0.012, z), q.setFromEuler(e), new THREE.Vector3(w - 0.035, 1, 1));
+      planks.setMatrixAt(i, mat4);
+      planks.setColorAt(i, col.setHSL(0.09 + r * 0.03, 0.15 + Math.random() * 0.25, 0.78 + Math.random() * 0.17));
+      for (const [k, nz] of [[0, 1.2], [1, -1.2]]) nails.setMatrixAt(i * 2 + k, mat4.makeTranslation(x, -0.008, nz));
+    }
+    planks.castShadow = planks.receiveShadow = true; g.add(planks, nails);
+    for (const z of [1.2, -1.2]) g.add(this.mesh(new RoundedBoxGeometry(len - 0.4, 0.34, 0.32, 2, 0.08), m.beam, [len / 2, -0.47, z]));
+
+    if (s.type === 'mover') {
+      // Moving platforms ride on a fluffy cloud.
+      const k = 7; for (let i = 0; i < k; i++) {
+        const f = i / (k - 1), r = 0.52 + Math.sin(f * Math.PI) * 0.42 + Math.random() * 0.12;
+        g.add(this.mesh(this.g.ball, m.puff, [0.35 + f * (len - 0.7), -0.98 - Math.sin(f * 3.14) * 0.18, (i % 2 - 0.5) * 0.9], [r, r * 0.72, r], false));
+        g.add(this.mesh(this.g.ball, m.puff, [0.6 + f * (len - 1.2), -0.92, 1.05], [r * 0.62, r * 0.5, r * 0.6], false));
+      }
+      for (const x of [0.18, len - 0.18]) g.add(this.mesh(this.g.ball, m.lamp, [x, -0.3, 1.72], [0.1, 0.1, 0.1], false));
+    } else {
+      const gap = Math.max(1, Math.round(len / 7));
+      for (let i = 0; i <= gap; i++) for (const z of [1.2, -1.2]) { const p = this.mesh(this.g.stilt, m.stilt, [0.8 + (len - 1.6) * i / gap, -7, z], null, false); p.receiveShadow = false; g.add(p); }
+      this.railing(g, len);
+    }
+    g.position.set(s.x0, s.top, 0);
+    return g;
+  }
+
+  // Posts, rope and little flags along the back edge. Only decoration: nothing here can be hit.
+  railing(g, len) {
+    const m = this.m, z = -1.45, count = Math.max(2, Math.round(len / 4.2) + 1), xs = [];
+    for (let i = 0; i < count; i++) xs.push(0.35 + (len - 0.7) * i / (count - 1));
+    const lampAt = Math.floor(Math.random() * 2);
+    xs.forEach((x, i) => {
+      g.add(this.mesh(this.g.post, m.beam, [x, 0.5, z]));
+      const lamp = i % 2 === lampAt;
+      g.add(this.mesh(this.g.ball, lamp ? m.lamp : m.beam, [x, lamp ? 1.26 : 1.15, z], lamp ? [0.17, 0.19, 0.17] : [0.12, 0.1, 0.12], !lamp));
+      if (!i) return;
+      const a = xs[i - 1], b = x, sag = 0.34, pts = [];
+      for (let k = 0; k <= 12; k++) { const f = k / 12; pts.push(new THREE.Vector3(a + (b - a) * f, 1.0 - sag * 4 * f * (1 - f), z)); }
+      g.add(this.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.026, 5), m.rope, [0, 0, 0]));
+      for (let k = 1; k < 6; k++) {
+        const f = k / 6, fl = this.mesh(this.g.flag, m.flags[(k + i) % 4], [a + (b - a) * f, 0.99 - sag * 4 * f * (1 - f), z + 0.03]);
+        fl.userData.flag = k + i * 2; g.add(fl);
+      }
+    });
+  }
+
+  crate(s) {
+    const g = new THREE.Group(), k = s.size, m = this.m, b = 0.17;
+    g.add(this.mesh(this.g.box, m.crate, [0, k / 2, 0], [k - 0.08, k - 0.08, k - 0.08]));
+    for (const a of [-1, 1]) for (const c of [-1, 1]) {
+      const o = k / 2 - b / 2;
+      g.add(this.mesh(this.g.box, m.crateFrame, [a * o, k / 2, c * o], [b, k, b]), this.mesh(this.g.box, m.crateFrame, [0, k / 2 + a * o, c * o], [k, b, b]), this.mesh(this.g.box, m.crateFrame, [c * o, k / 2 + a * o, 0], [b, b, k]));
+    }
+    const x = this.mesh(this.g.box, m.crateFrame, [0, k / 2, k / 2 - 0.05], [k * 1.18, b * 0.85, 0.09]); x.rotation.z = Math.PI / 4; g.add(x);
+    g.position.set((s.x0 + s.x1) / 2, s.bottom, 0);
+    return g;
+  }
+
+  trap(t) {
+    const g = new THREE.Group(), m = this.m;
+    g.add(this.mesh(this.g.box, m.trapWood, [0, 0.08, 0], [t.w, 0.16, 1.5]));
+    const spring = new THREE.Mesh(new THREE.TorusGeometry(0.075, 0.02, 6, 12), m.metal);
+    for (let i = 0; i < 9; i++) { const c = spring.clone(); c.position.set(0, 0.22, -0.44 + i * 0.11); c.scale.setScalar(1.35); g.add(c); }
+    const arm = new THREE.Group(); arm.position.set(0, 0.22, 0);
+    const bar = (p, s) => arm.add(this.mesh(this.g.box, m.trapMetal, p, s));
+    bar([0.3, 0, 0.6], [0.62, 0.085, 0.085]); bar([0.3, 0, -0.6], [0.62, 0.085, 0.085]); bar([0.6, 0, 0], [0.085, 0.085, 1.28]);
+    g.add(arm); g.userData.arm = arm;
+    g.add(this.mesh(this.g.box, m.trapPad, [-0.33, 0.18, 0], [0.42, 0.06, 0.62]));
+    const bait = this.mesh(this.g.wedge, m.pickup, [-0.33, 0.33, 0.05], [0.85, 0.85, 0.85]); bait.rotation.set(-0.9, 0.3, 0); g.add(bait);
+    g.position.set(t.x, t.top, 0);
+    return g;
+  }
+
+  fork(f) {
+    const g = new THREE.Group(), m = this.m, L = FORK_LEN;
+    // Silver fork: tines down, long red handle up to the rope it swings on.
+    const tine = new THREE.CapsuleGeometry(0.058, 1.0, 6, 12);
+    for (let i = 0; i < 4; i++) g.add(this.mesh(tine, m.metal, [-0.33 + i * 0.22, -L + 0.56, 0]));
+    const pts = [[0.05, 0], [0.07, 0.5], [0.09, 1]].map(([r, y]) => new THREE.Vector2(r, y));
+    g.add(this.mesh(this.g.box, m.metal, [0, -L + 1.3, 0], [0.8, 0.42, 0.15]));
+    g.add(this.mesh(this.g.ball, m.metal, [0, -L + 1.48, 0], [0.4, 0.32, 0.09]));
+    g.add(this.mesh(new THREE.LatheGeometry(pts, 16), m.metal, [0, -L + 1.65, 0]));
+    g.add(this.mesh(new THREE.CapsuleGeometry(0.17, 1.6, 8, 18), m.red, [0, -L + 3.55, 0], [1, 1, 0.7]));
+    for (const y of [2.62, 4.45]) g.add(this.mesh(this.g.ball, m.metal, [0, -L + y, 0], [0.2, 0.09, 0.16]));
+    g.add(this.mesh(new THREE.CylinderGeometry(0.03, 0.03, L - 4.4, 6), m.rope, [0, -(L - 4.4) / 2, 0]));
+    const beam = new THREE.Group(); beam.add(this.mesh(this.g.box, m.beam, [0, 0.12, 0], [1.6, 0.3, 0.3]));
+    for (let i = 0; i < 5; i++) { const r = 0.45 + Math.sin(i / 4 * 3.14) * 0.35; beam.add(this.mesh(this.g.ball, m.puff, [-1 + i * 0.5, 0.45, (i % 2) * 0.4 - 0.2], [r, r * 0.7, r], false)); }
+    const o = new THREE.Group(); o.add(g, beam); o.userData.swing = g; o.position.set(f.px, f.py, 0);
+    return o;
+  }
+
+  pickup(c) {
+    const o = this.mesh(this.g.wedge, this.m.pickup, [c.x, c.y, 0], [1.12, 1.12, 1.12]); o.userData.phase = c.x; return o;
+  }
+
+  update(dt, t, wind) {
+    for (const v of this.views.values()) {
+      const d = v.data, o = v.obj;
+      if (d.type === 'mover') { o.position.x = d.x0; o.position.y = d.top; }
+      else if (o.userData.swing) o.userData.swing.rotation.z = d.angle;
+      else if (o.userData.arm) { const a = o.userData.arm; a.rotation.z = d.snapped ? Math.min(Math.PI * 0.96, a.rotation.z + dt * 32) : 0.42 + Math.sin(t * 3 + d.x) * 0.05; }
+      else if (o.userData.phase !== undefined) {
+        if (d.taken) { v.gone = (v.gone || 0) + dt * 5.5; o.scale.setScalar(Math.max(0.001, 1.12 * (1 + v.gone * 0.8) * (1 - v.gone))); o.position.y += dt * 3; o.visible = v.gone < 1; }
+        else { o.rotation.set(0.35, Math.sin(t * 1.9 + d.x * 0.5) * 0.85, 0.25); o.position.y = d.y + Math.sin(t * 2.6 + d.x) * 0.08; }
+      } else if (d.type === 'plat') for (const c of o.children) if (c.userData.flag) c.rotation.x = Math.sin(t * (2.4 + wind * 0.12) + c.userData.flag * 0.9 + d.x0) * clamp(0.16 + wind * 0.018, 0, 0.6);
+    }
+  }
+}

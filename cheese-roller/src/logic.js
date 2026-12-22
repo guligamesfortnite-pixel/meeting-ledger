@@ -1,0 +1,225 @@
+// Game rules only: physics, collisions and the endless course. Nothing here draws anything,
+// so tools/fairness-test.mjs can play thousands of metres without a browser.
+
+export const G = 30;
+export const R = 0.9;              // cheese wheel radius
+export const VY_MIN = 7.2;
+export const VY_MAX = 15.2;
+export const CHARGE_TIME = 0.62;   // seconds of holding for a full jump
+export const AIR_BOOST = 1.5;      // a charged jump also carries a little farther
+export const HEAD_Y = R + 0.72;    // mouse head above the wheel centre
+export const HEAD_R = 0.5;
+export const FORK_LEN = 6.2;
+const EDGE = 0.32 * R;             // how far past an edge the wheel still balances
+
+export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+export const lerp = (a, b, t) => a + (b - a) * t;
+
+export function speedAt(x) { return 5.6 + 3.5 * (1 - Math.exp(-Math.max(0, x) / 1500)); }
+export function jumpVy(c) { return lerp(VY_MIN, VY_MAX, c); }
+
+// Horizontal distance covered by a jump with charge c when it comes down at height dh.
+export function reach(x, c, dh = 0) {
+  const vy = jumpVy(c), disc = vy * vy - 2 * G * dh;
+  if (disc < 0) return -1;
+  return (speedAt(x) + AIR_BOOST * c) * (vy + Math.sqrt(disc)) / G;
+}
+
+function rng(seed) {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+export class Level {
+  constructor(seed) {
+    this.rand = rng(seed);
+    this.solids = []; this.traps = []; this.forks = []; this.cheeses = [];
+    this.id = 1; this.time = 0;
+    this.sinceMover = 0; this.sinceFork = 0; this.lastKind = '';
+    this.plat(-22, 24, 0);
+    this.x = 24; this.top = 0;
+    this.row(9, 0, 4);
+    this.generate(90);
+  }
+  between(a, b) { return a + (b - a) * this.rand(); }
+
+  plat(x0, x1, top) {
+    const s = { id: this.id++, type: 'plat', x0, x1, top, bottom: top - 0.9, dx: 0, prevTop: top };
+    this.solids.push(s); return s;
+  }
+  crate(x, top, size) {
+    this.solids.push({ id: this.id++, type: 'crate', x0: x - size / 2, x1: x + size / 2, top: top + size, bottom: top, size, dx: 0, prevTop: top + size });
+  }
+  cheese(x, y) { this.cheeses.push({ id: this.id++, x, y, taken: false }); }
+  row(x, top, n) { for (let i = 0; i < n; i++) this.cheese(x + i * 1.35, top + 1.15); }
+  // Cheese drawn along the path of a jump, so the pieces show the player the way.
+  arc(x, top, c, n, maxX) {
+    const v = speedAt(x) + AIR_BOOST * c, vy = jumpVy(c), T = 2 * vy / G;
+    for (let i = 1; i <= n; i++) {
+      const t = T * i / (n + 1), px = x + v * t;
+      if (px < maxX) this.cheese(px, top + R + 0.35 + vy * t - G * t * t / 2);
+    }
+  }
+
+  generate(untilX) { while (this.x < untilX) this.segment(); }
+
+  segment() {
+    const x = this.x, d = clamp((x - 115) / 1100, 0, 1), easy = x < 118;
+    this.sinceMover++; this.sinceFork++;
+
+    let dh = 0;
+    if (!easy) dh = this.between(-1.6, 1.3) * (0.45 + 0.55 * d);
+    if (this.top + dh > 5 || this.top + dh < -4) dh = -dh;
+
+    // The widest gap allowed is always well inside what a not-quite-full jump can clear.
+    const safe = (rise, extra = 0) => 0.7 * reach(x, 0.8, Math.max(rise, 0)) - extra;
+
+    if (x > 330 && this.sinceMover > 3 && this.rand() < 0.4) {
+      this.sinceMover = 0;
+      const axis = this.rand() < 0.6 ? 'y' : 'x';
+      const amp = axis === 'y' ? this.between(0.5, 0.75 + 0.45 * d) : this.between(0.6, 1 + 0.6 * d);
+      const len = this.between(6.2, 7.6) - 1.2 * d;
+      const slack = axis === 'x' ? amp : 0, rise = axis === 'y' ? amp : 0;
+      const g1 = this.between(1.7 + slack, Math.max(1.9 + slack, safe(rise, slack) * (0.65 + 0.2 * d)));
+      const x0 = x + g1;
+      this.solids.push({
+        id: this.id++, type: 'mover', axis, amp, period: this.between(3.4, 4.4), phase: this.rand() * 6.28,
+        bx0: x0, bx1: x0 + len, btop: this.top, x0, x1: x0 + len, top: this.top, bottom: this.top - 0.6, dx: 0, prevTop: this.top,
+      });
+      this.row(x0 + len / 2 - 1.35, this.top + rise * 0.3, 3);
+      const g2 = this.between(1.7 + slack, Math.max(1.9 + slack, safe(rise + Math.max(dh, 0), slack) * (0.62 + 0.2 * d)));
+      this.finish(x0 + len + g2, this.top + dh * 0.5, d, false);
+      return;
+    }
+    const gap = easy ? this.between(1.5, 2.1 + 0.4 * clamp(x / 115, 0, 1))
+      : this.between(2, Math.max(2.4, safe(dh) * (0.55 + 0.42 * d)));
+    // the smallest charge that clears this gap, for the guiding cheese arc
+    let c = 0; while (c < 1 && reach(x, c, dh) < gap + 1.1) c += 0.05;
+    if (this.rand() < 0.75) this.arc(x - 0.5, this.top, Math.min(1, c + 0.1), 3, x + gap + 0.4);
+    this.finish(x + gap, this.top + dh, d, easy);
+  }
+
+  // Adds the next long platform with whatever sits on it.
+  finish(x0, top, d, easy) {
+    let len, features = [];
+    if (easy) len = this.between(14, 19);
+    else if (x0 > 440 && this.sinceFork > 4 && this.rand() < 0.45) {
+      this.sinceFork = 0; features.push('fork'); len = this.between(17, 20);
+    } else {
+      const max = x0 < 260 ? 1 : x0 < 700 ? 2 : 3, n = Math.min(max, Math.floor(this.rand() * (max + 0.75)));
+      for (let i = 0; i < n; i++) features.push(x0 > 200 && this.rand() < 0.5 ? 'crate' : 'trap');
+      const space = 8 + 1.6 * d;
+      len = n ? 6.5 + space * (n - 1) + 6.5 + 1.5 * this.rand() : this.between(9, 14) - 2 * d;
+    }
+    const s = this.plat(x0, x0 + len, top);
+    if (features[0] === 'fork') {
+      const px = x0 + len / 2 + 0.5;
+      // The lowest point of the swing passes just above the ears: stay down and you are safe.
+      this.forks.push({ id: this.id++, px, py: top + 3.75 + FORK_LEN, amp: this.between(0.45, 0.62), period: this.between(2.8, 3.4), phase: this.rand() * 6.28, angle: 0 });
+      this.row(px - 2.7, top, 5);
+    } else if (features.length) {
+      const span = len - 13;
+      features.forEach((f, i) => {
+        const fx = x0 + 6.5 + (features.length > 1 ? span * i / (features.length - 1) : span * 0.5);
+        if (f === 'trap') {
+          this.traps.push({ id: this.id++, x: fx, top, w: 1.25, h: 0.3, snapped: false });
+          if (this.rand() < 0.7) this.arc(fx - reach(fx, 0.2) / 2, top, 0.2, 3, 1e9);
+        } else {
+          const size = 1.15 + (d > 0.3 ? this.rand() * 0.45 : 0);
+          this.crate(fx, top, size);
+          if (this.rand() < 0.7) this.arc(fx - reach(fx, 0.45) / 2, top, 0.45, 3, 1e9);
+        }
+      });
+    } else if (this.rand() < 0.85) {
+      const n = 3 + Math.floor(this.rand() * 3);
+      this.row(x0 + len / 2 - n * 0.67, top, n);
+    }
+    this.x = s.x1; this.top = top;
+  }
+
+  update(t) {
+    this.time = t;
+    for (const s of this.solids) {
+      if (s.type !== 'mover') continue;
+      const o = s.amp * Math.sin(t * 6.2832 / s.period + s.phase);
+      s.prevTop = s.top;
+      if (s.axis === 'y') { s.top = s.btop + o; s.bottom = s.top - 0.6; }
+      else { const nx = s.bx0 + o; s.dx = nx - s.x0; s.x0 = nx; s.x1 = s.bx1 + o; }
+    }
+    for (const f of this.forks) f.angle = f.amp * Math.sin(t * 6.2832 / f.period + f.phase);
+  }
+
+  prune(x) {
+    const keep = (a, right) => { while (a.length && right(a[0]) < x) a.shift(); };
+    keep(this.solids, (s) => s.x1 + 3); keep(this.traps, (s) => s.x + 2);
+    keep(this.forks, (s) => s.px + 8); keep(this.cheeses, (s) => s.x + 2);
+  }
+}
+
+export function newPlayer() {
+  return { x: 0, y: R, vx: speedAt(0), vy: 0, ground: null, coyote: 0, alive: true, cheese: 0, spin: 0 };
+}
+
+export function canJump(p) { return p.alive && (p.ground || p.coyote > 0); }
+export function jump(p, c) {
+  p.vy = jumpVy(c); p.vx = speedAt(p.x) + AIR_BOOST * c; p.ground = null; p.coyote = 0;
+}
+
+function boxDist(px, py, x0, x1, y0, y1) {
+  return Math.hypot(px - clamp(px, x0, x1), py - clamp(py, y0, y1));
+}
+function segDist(px, py, ax, ay, bx, by) {
+  const dx = bx - ax, dy = by - ay, t = clamp(((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy), 0, 1);
+  return Math.hypot(px - ax - dx * t, py - ay - dy * t);
+}
+export function forkPoint(f, l) { return [f.px + Math.sin(f.angle) * l, f.py - Math.cos(f.angle) * l]; }
+
+// Advances the player one small step. Returns what happened.
+export function step(p, lvl, dt, events = []) {
+  const base = speedAt(p.x);
+  if (p.ground) {
+    p.vx += (base - p.vx) * Math.min(1, dt * 6);
+    p.x += p.vx * dt + p.ground.dx;
+    const s = p.ground;
+    if (p.x >= s.x0 - EDGE && p.x <= s.x1 + EDGE) { p.y = s.top + R; p.vy = 0; }
+    else { p.ground = null; p.coyote = 0.09; }
+  } else {
+    p.coyote -= dt; p.vy -= G * dt; p.x += p.vx * dt;
+    const prevBottom = p.y - R; p.y += p.vy * dt;
+    for (const s of lvl.solids) {
+      if (s.x0 > p.x + 4) break;
+      if (p.vy <= 0 && p.x >= s.x0 - EDGE && p.x <= s.x1 + EDGE && prevBottom >= s.prevTop - 0.12 && p.y - R <= s.top) {
+        const impact = -p.vy;
+        p.y = s.top + R; p.vy = 0; p.ground = s;
+        events.push({ type: 'land', impact });
+        break;
+      }
+    }
+  }
+  p.spin -= p.vx * dt / R;
+
+  const hy = p.y + HEAD_Y;
+  for (const s of lvl.solids) {
+    if (s.x0 > p.x + 4) break;
+    if (s !== p.ground && boxDist(p.x, p.y, s.x0, s.x1, s.bottom, s.top) < R * 0.86) { p.alive = false; events.push({ type: 'crash', kind: s.type }); return events; }
+  }
+  for (const t of lvl.traps) {
+    if (boxDist(p.x, p.y, t.x - t.w * 0.4, t.x + t.w * 0.4, t.top, t.top + t.h) < R * 0.9) { p.alive = false; t.snapped = true; events.push({ type: 'crash', kind: 'trap' }); return events; }
+  }
+  for (const f of lvl.forks) {
+    if (Math.abs(f.px - p.x) > 9) continue;
+    const [tx, ty] = forkPoint(f, FORK_LEN), [bx, by] = forkPoint(f, FORK_LEN - 1.7);
+    if (segDist(p.x, hy, tx, ty, bx, by) < HEAD_R * 0.8 + 0.42 || segDist(p.x, hy, bx, by, f.px, f.py) < HEAD_R * 0.8 + 0.15
+      || segDist(p.x, p.y, tx, ty, f.px, f.py) < R * 0.9 + 0.2) { p.alive = false; events.push({ type: 'crash', kind: 'fork' }); return events; }
+  }
+  for (const c of lvl.cheeses) {
+    if (c.x > p.x + 3) continue;
+    if (!c.taken && (Math.hypot(c.x - p.x, c.y - p.y) < R + 0.38 || Math.hypot(c.x - p.x, c.y - hy) < 0.95)) { c.taken = true; p.cheese++; events.push({ type: 'collect', x: c.x, y: c.y }); }
+  }
+  return events;
+}

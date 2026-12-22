@@ -1,0 +1,165 @@
+// Every texture in the game is painted here on canvases.
+import * as THREE from 'three';
+
+const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return [c, c.getContext('2d')]; };
+const rand = (a, b) => a + Math.random() * (b - a);
+function finish(c, { srgb = true, repeat = false } = {}) {
+  const t = new THREE.CanvasTexture(c);
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  t.anisotropy = 8;
+  return t;
+}
+
+// Wood grain running along the v axis, returned as colour + height (for bumps).
+export function wood() {
+  const W = 512, H = 1024, [c, g] = canvas(W, H), [b, bg] = canvas(W, H);
+  g.fillStyle = '#d9a066'; g.fillRect(0, 0, W, H);
+  bg.fillStyle = '#999'; bg.fillRect(0, 0, W, H);
+  const knots = Array.from({ length: 5 }, () => ({ x: rand(60, W - 60), y: rand(100, H - 100), r: rand(12, 24) }));
+  const bend = (x, y) => {
+    let o = Math.sin(y / H * Math.PI * 2 + x * 0.013) * 7;
+    for (const k of knots) {
+      const dy = (y - k.y) / (k.r * 3.2), dx = x - k.x;
+      o += Math.sign(dx || 1) * k.r * 1.25 * Math.exp(-dy * dy) * Math.exp(-Math.abs(dx) / (k.r * 2.6));
+    }
+    return o;
+  };
+  for (let i = 0; i < 190; i++) {
+    const x = rand(0, W), dark = Math.random() < 0.62, a = rand(0.05, 0.3), w = rand(0.8, 4);
+    for (const [ctx, col] of [[g, dark ? `rgba(126,72,30,${a})` : `rgba(255,214,154,${a})`], [bg, dark ? `rgba(20,20,20,${a * 1.3})` : `rgba(240,240,240,${a})`]]) {
+      ctx.strokeStyle = col; ctx.lineWidth = w;
+      for (const ox of [-W, 0, W]) {
+        ctx.beginPath();
+        for (let y = 0; y <= H; y += 16) ctx.lineTo(x + ox + bend(x, y), y);
+        ctx.stroke();
+      }
+    }
+  }
+  for (const k of knots) for (let r = k.r; r > 2; r -= 3.2) {
+    g.strokeStyle = `rgba(104,56,22,${0.25 + 0.4 * (1 - r / k.r)})`; g.lineWidth = 2;
+    g.beginPath(); g.ellipse(k.x, k.y, r * 0.75, r * 1.5, 0, 0, 7); g.stroke();
+  }
+  return { map: finish(c, { repeat: true }), bump: finish(b, { srgb: false, repeat: true }) };
+}
+
+// Subtle marbling for cheese so large faces are not flat.
+export function cheese() {
+  const [c, g] = canvas(512, 512);
+  g.fillStyle = '#ffffff'; g.fillRect(0, 0, 512, 512);
+  for (let i = 0; i < 260; i++) {
+    const x = rand(0, 512), y = rand(0, 512), r = rand(14, 60), k = g.createRadialGradient(x, y, 0, x, y, r);
+    const col = Math.random() < 0.5 ? '255,214,130' : '255,255,240';
+    k.addColorStop(0, `rgba(${col},.2)`); k.addColorStop(1, `rgba(${col},0)`);
+    g.fillStyle = k; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  for (let i = 0; i < 90; i++) { g.fillStyle = 'rgba(214,140,40,.28)'; g.beginPath(); g.arc(rand(0, 512), rand(0, 512), rand(1, 4), 0, 7); g.fill(); }
+  return finish(c, { repeat: true });
+}
+
+// Storybook cloud: red channel = light, alpha = shape. The sky tints it.
+export function cloud() {
+  const W = 512, H = 256, [c, g] = canvas(W, H);
+  const puffs = [], n = 7 + Math.floor(rand(0, 4));
+  for (let i = 0; i < n; i++) {
+    const f = (i + 0.5) / n, arch = Math.sin(f * Math.PI);
+    puffs.push([70 + f * (W - 140) + rand(-10, 10), 172 - arch * rand(30, 62), 26 + arch * rand(26, 46)]);
+  }
+  for (let i = 0; i < 6; i++) puffs.push([rand(100, W - 100), rand(165, 185), rand(26, 40)]);
+  puffs.sort((a, b) => a[1] - b[1]);
+  for (const [x, y, r] of puffs) {
+    const k = g.createRadialGradient(x - r * 0.25, y - r * 0.4, r * 0.1, x, y, r);
+    k.addColorStop(0, 'rgba(255,255,255,1)'); k.addColorStop(0.6, 'rgba(240,240,240,.98)');
+    k.addColorStop(0.88, 'rgba(212,212,212,.7)'); k.addColorStop(1, 'rgba(206,206,206,0)');
+    g.fillStyle = k; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill();
+  }
+  const d = g.getImageData(0, 0, W, H);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = (y * W + x) * 4, low = THREE.MathUtils.smoothstep(y, 120, 215);
+    const v = d.data[i] * (1 - low * 0.46);
+    d.data[i] = d.data[i + 1] = d.data[i + 2] = v;
+    d.data[i + 3] *= 1 - THREE.MathUtils.smoothstep(y, 180, 222);
+  }
+  g.putImageData(d, 0, 0);
+  return finish(c, { srgb: false });
+}
+
+export function dot() {
+  const [c, g] = canvas(64, 64), k = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+  k.addColorStop(0, 'rgba(255,255,255,1)'); k.addColorStop(0.35, 'rgba(255,255,255,.65)'); k.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = k; g.fillRect(0, 0, 64, 64);
+  return finish(c, { srgb: false });
+}
+
+export function mist() {
+  const [c, g] = canvas(512, 256);
+  for (let i = 0; i < 60; i++) {
+    const x = rand(110, 402), y = rand(90, 166), r = rand(40, 88), k = g.createRadialGradient(x, y, 0, x, y, r);
+    k.addColorStop(0, 'rgba(255,255,255,.12)'); k.addColorStop(1, 'rgba(255,255,255,0)');
+    g.fillStyle = k; g.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  return finish(c, { srgb: false });
+}
+
+// One seamless strip of painted hills. R = light and shade, G = lit windows, A = shape.
+export function hills(layer) {
+  const W = 2048, H = 512, [c, g] = canvas(W, H);
+  const waves = [[1, 40, rand(0, 6)], [2, 34, rand(0, 6)], [3, 26, rand(0, 6)], [5, 12, rand(0, 6)], [9, 4, rand(0, 6)]];
+  const amp = [1.5, 1.15, 0.9][layer];
+  const top = (x) => 190 + waves.reduce((s, [f, a, p]) => s + Math.sin(x / W * 6.28318 * f + p) * a * amp, 0);
+  const grey = (v, a = 1, win = 0) => `rgba(${v},${win},0,${a})`;
+  g.fillStyle = grey(120); g.beginPath(); g.moveTo(0, H);
+  for (let x = 0; x <= W; x += 4) g.lineTo(x, top(x));
+  g.lineTo(W, H); g.fill();
+  g.save(); g.clip();
+  // Soft light on the crests and rolling field stripes below them.
+  for (let x = 0; x < W; x += 2) {
+    const y = top(x), k = g.createLinearGradient(0, y, 0, y + 120);
+    k.addColorStop(0, grey(205, 0.75)); k.addColorStop(0.3, grey(170, 0.35)); k.addColorStop(1, grey(120, 0));
+    g.fillStyle = k; g.fillRect(x, y - 1, 2, 121);
+  }
+  for (let f = 0; f < layer * 7; f++) {
+    const cx = rand(0, W), w = rand(100, 230), off = rand(34, 130), tilt = rand(-0.25, 0.25), light = Math.random() < 0.5;
+    for (const ox of [-W, 0, W]) for (let k = 0; k < 7; k++) {
+      g.strokeStyle = grey(light ? 190 : 70, 0.13); g.lineWidth = 6;
+      g.beginPath();
+      for (let i = 0; i <= 20; i++) { const u = i / 20 - 0.5, x = cx + ox + u * w; g.lineTo(x, top(((x % W) + W) % W) + off + k * 11 + u * w * tilt + Math.cos(u * 3) * -12); }
+      g.stroke();
+    }
+  }
+  g.restore();
+  const tree = (x, y, s) => {
+    for (const ox of [-W, 0, W]) {
+      g.fillStyle = grey(50); g.fillRect(x + ox - s * 0.08, y - s * 0.6, s * 0.16, s * 0.75);
+      if ((x | 0) % 3 === 0) {
+        for (let k = 0; k < 3; k++) { g.fillStyle = grey(62 + k * 17); g.beginPath(); const yy = y - s * (0.35 + k * 0.42), w = s * (0.5 - k * 0.11); g.moveTo(x + ox - w, yy); g.quadraticCurveTo(x + ox, yy + s * 0.1, x + ox + w, yy); g.lineTo(x + ox, yy - s * 0.75); g.fill(); }
+      } else {
+        g.fillStyle = grey(66); g.beginPath(); g.ellipse(x + ox, y - s, s * 0.46, s * 0.58, 0, 0, 7); g.fill();
+        g.fillStyle = grey(112, 0.8); g.beginPath(); g.ellipse(x + ox - s * 0.13, y - s * 1.16, s * 0.24, s * 0.3, 0, 0, 7); g.fill();
+      }
+    }
+  };
+  const size = [0, 13, 26][layer];
+  if (size) {
+    for (let k = 0; k < (layer === 2 ? 22 : 34); k++) {
+      const cx = rand(0, W), n = 1 + Math.floor(rand(0, 5));
+      for (let i = 0; i < n; i++) { const x = (cx + i * size * rand(0.7, 1.1)) % W; tree(x, top(x) + rand(2, 14), size * rand(0.75, 1.3)); }
+    }
+    for (let k = 0; k < (layer === 2 ? 5 : 7); k++) {
+      const x = rand(120, W - 120), y = top(x) + size * 0.8, s = size * 1.1;
+      g.fillStyle = grey(205); g.fillRect(x - s * 0.6, y - s * 0.8, s * 1.2, s * 0.95);
+      g.fillStyle = grey(78); g.beginPath(); g.moveTo(x - s * 0.8, y - s * 0.75); g.lineTo(x, y - s * 1.55); g.lineTo(x + s * 0.8, y - s * 0.75); g.fill();
+      g.fillStyle = grey(70); g.fillRect(x + s * 0.28, y - s * 1.5, s * 0.17, s * 0.5);
+      g.fillStyle = grey(110, 1, 255); g.fillRect(x - s * 0.38, y - s * 0.52, s * 0.27, s * 0.3); g.fillRect(x + s * 0.1, y - s * 0.52, s * 0.27, s * 0.3);
+    }
+  }
+  const t = finish(c, { srgb: false }); t.wrapS = THREE.RepeatWrapping; return t;
+}
+
+// Fades a stilt out as it sinks into the clouds.
+export function fadeDown() {
+  const [c, g] = canvas(4, 128), k = g.createLinearGradient(0, 0, 0, 128);
+  k.addColorStop(0, '#fff'); k.addColorStop(0.35, '#ddd'); k.addColorStop(1, '#000');
+  g.fillStyle = k; g.fillRect(0, 0, 4, 128);
+  return finish(c, { srgb: false });
+}

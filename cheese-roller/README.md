@@ -1,0 +1,23 @@
+# Cheese Roller
+
+A little mouse balances on a rolling wheel of cheese, under the real sky over Israel.
+
+## Play
+
+You need [Node.js](https://nodejs.org) 18 or newer. There is nothing to install.
+
+```bash
+cd cheese-roller && npm start
+```
+
+The game opens in your browser (or go to http://localhost:5173).
+
+- **Space**, touch or mouse: hold to charge, let go to jump. Hold longer to jump higher and farther.
+- **1-6**: try a sky (sunny, sunset, night, cloudy, rain, storm). **0** returns to the live sky.
+- **M**: sound on or off.
+
+## Notes
+
+- Weather comes from [Open-Meteo](https://open-meteo.com) every 10 minutes. Without it, the sky follows the real time in Israel and stays clear.
+- Every model, texture and sound is made in code. Three.js is included in `vendor/`.
+- `npm test` lets a robot player finish 25 long random courses, to prove every gap can be cleared.

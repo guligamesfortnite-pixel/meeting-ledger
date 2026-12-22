@@ -1,0 +1,183 @@
+import * as THREE from 'three';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { Level, newPlayer, step, jump, canJump, clamp, lerp, R, CHARGE_TIME, FORK_LEN, forkPoint } from './logic.js';
+import { World, makeMaterials } from './world.js';
+import { Character } from './character.js';
+import { Particles } from './particles.js';
+import { Sky } from './sky.js';
+import { Weather, israelTime } from './weather.js';
+import { Sound } from './audio.js';
+import { UI } from './ui.js';
+
+const store = {
+  get(k, d) { try { return JSON.parse(localStorage.getItem(`cheeseRoller.${k}`)) ?? d; } catch { return d; } },
+  set(k, v) { try { localStorage.setItem(`cheeseRoller.${k}`, JSON.stringify(v)); } catch { /* private window: play on without saving */ } },
+};
+
+const canvas = document.getElementById('view');
+let renderer;
+try { renderer = new THREE.WebGLRenderer({ canvas, powerPreference: 'high-performance' }); } catch (e) { document.getElementById('fail').hidden = false; throw e; }
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.toneMapping = THREE.NeutralToneMapping; renderer.toneMappingExposure = 0.92;
+
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.5, 400);
+const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
+const composer = new EffectComposer(renderer, target);
+const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.5, 0.65, 0.95);
+composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
+
+const ui = new UI(), sound = new Sound(store.get('muted', false)), weather = new Weather(showWeather);
+const mats = makeMaterials(), world = new World(scene, mats), hero = new Character(mats), dust = new Particles(scene);
+const sky = new Sky(scene, renderer, () => weather.target());
+sky.onThunder = () => sound.play('thunder');
+scene.add(hero.root);
+
+let level, player, state = 'title', runTime = 0, endTime = 0, best = store.get('best', 0), bestAtStart = best, streak = 0, streakT = 0;
+let holding = false, charge = 0, buffered = null, timeScale = 1, shake = 0, whoosh = 0, lastDeath = '', time = 0;
+const cam = { x: 0, y: 0, zoom: 1 };
+
+function newRun(playing) {
+  level = new Level((Math.random() * 2 ** 31) | 0); player = newPlayer(); player.ground = level.solids[0];
+  runTime = 0; charge = 0; buffered = null; holding = false; timeScale = 1; streak = 0; bestAtStart = best;
+  world.setLevel(level); world.sync(); hero.reset(); sound.playing = playing;
+  state = playing ? 'play' : 'title'; ui.state(state); cam.y = 0;
+  if (playing) { cam.x = Math.min(cam.x, 3); hero.impulse(-2); }
+}
+const score = () => Math.floor(Math.max(0, player.x)) + player.cheese * 10;
+
+function press() {
+  sound.start();
+  if (state === 'title') { newRun(true); return; }
+  if (state === 'dead' || state === 'over') { if (time - endTime > 0.45) { newRun(true); cam.x = player.x + 3; } return; }
+  holding = true; charge = 0;
+}
+function release() {
+  if (!holding) return; holding = false;
+  if (state !== 'play') return;
+  if (canJump(player)) doJump(charge); else buffered = { c: charge, t: 0.16 };
+}
+function doJump(c) {
+  jump(player, c); hero.impulse(3.4 + c * 2.4); sound.play('jump', c); dust.dust(player.x - 0.2, player.y - R, 0.3 + c * 0.3, sky.wet, tint()); buffered = null;
+}
+const tint = () => { const h = sky.pal.hs, k = 0.55 + sky.pal.hI * 0.35; return [k * (0.55 + h.r * 0.5), k * (0.5 + h.g * 0.45), k * (0.42 + h.b * 0.45)]; };
+
+const WHY = { trap: ['Snap!', 'The mousetrap got you.'], crate: ['Bonk!', 'That crate was solid.'], fork: ['Forked!', 'Stay low when the fork swings by.'], plat: ['Bonk!', 'Let go just before the edge.'], mover: ['Bonk!', 'Let go just before the edge.'], fall: ['Whoops!', 'A long way down, into soft clouds.'] };
+function die(kind) {
+  if (state !== 'play') return;
+  player.alive = false; state = 'dead'; endTime = time; lastDeath = kind; holding = false; sound.playing = false;
+  if (kind === 'fall') sound.play('whee');
+  else { hero.startTumble(); hero.impulse(-5); timeScale = 0.25; shake = 0.5; dust.burst(player.x + 0.6, player.y); sound.play(kind === 'trap' ? 'snap' : kind === 'fork' ? 'clang' : 'bonk'); }
+  const s = score(); if (s > best) { best = s; store.set('best', best); }
+}
+function showOver() {
+  state = 'over'; const s = score(), record = s > bestAtStart && bestAtStart > 0, [title, tip] = WHY[lastDeath];
+  ui.over({ title, score: s, detail: record ? 'New best score!' : tip }); ui.state('over'); sound.play(record ? 'best' : 'over');
+}
+
+function showWeather() { ui.weather(israelTime(), weather.target(), weather.forced); }
+
+addEventListener('keydown', (e) => {
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(); }
+  else if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  else if (/^(Digit|Numpad)[0-6]$/.test(e.code)) weather.force(Number(e.code.at(-1)));
+  else if (e.code === 'KeyM') toggleMute();
+});
+addEventListener('keyup', (e) => { if (e.code === 'Space') { e.preventDefault(); release(); } });
+addEventListener('pointerdown', (e) => { if (e.target.closest('#mute') || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); press(); });
+addEventListener('pointerup', release); addEventListener('pointercancel', release); addEventListener('blur', () => { holding = false; charge = 0; });
+addEventListener('contextmenu', (e) => e.preventDefault());
+function toggleMute() { sound.start(); sound.setMuted(!sound.muted); store.set('muted', sound.muted); ui.muted(sound.muted); }
+document.getElementById('mute').addEventListener('click', (e) => { toggleMute(); if (e.detail) e.currentTarget.blur(); });
+document.addEventListener('visibilitychange', () => { if (!sound.ctx) return; if (document.hidden) sound.ctx.suspend(); else sound.ctx.resume(); });
+
+// Picture size, with automatic sharpness: slower computers get slightly fewer pixels, not fewer frames.
+let quality = 1, px = 1, slow = 0, fast = 0;
+function resize() {
+  const w = innerWidth, h = innerHeight; px = Math.min(devicePixelRatio || 1, 2) * quality;
+  renderer.setPixelRatio(px); renderer.setSize(w, h, false); composer.setPixelRatio(px); composer.setSize(w, h);
+  bloom.resolution.set(w * px / 2, h * px / 2); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+function tuneQuality(ms) {
+  if (ms > 21) { slow++; fast = 0; } else { slow = Math.max(0, slow - 0.5); fast++; }
+  if (slow > 40 && quality > 0.5) { quality = Math.max(0.5, quality - 0.15); slow = 0; resize(); }
+  else if (fast > 1500 && quality < 1) { quality = Math.min(1, quality + 0.1); fast = 0; resize(); }
+}
+
+const v3 = new THREE.Vector3(), look = new THREE.Vector3();
+function moveCamera(dt) {
+  const title = state === 'title', portrait = clamp((1.15 - camera.aspect) / 0.6, 0, 1), k = (r) => 1 - Math.exp(-dt * r);
+  cam.zoom += ((title ? 0 : 1) - cam.zoom) * k(2.6);
+  const width = 2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect, dist = Math.max(18.5, 11.8 / width), ahead = Math.min(6, dist * width * 0.29);
+  cam.x += (player.x + (title ? -2.15 * (1 - portrait) : ahead) - cam.x) * k(title ? 3 : 7);
+  if (!title && player.alive && state === 'play') cam.x = Math.max(cam.x, player.x + ahead - 3);
+  const groundY = player.ground ? player.ground.top : Math.min(player.y - R, (cam.ground ?? 0) + 2.6);
+  if (player.alive) cam.ground = groundY;
+  cam.y += (Math.max(cam.ground ?? 0, cam.y - 5) - cam.y) * k(player.ground ? 3.4 : 1.8);
+  const z = lerp(lerp(8.6, 13, portrait), dist, cam.zoom); shake = Math.max(0, shake - dt * 1.4);
+  const sx = Math.sin(time * 71) * shake * 0.35, sy = Math.cos(time * 57) * shake * 0.35;
+  camera.position.set(cam.x - lerp(-0.7, 0.7, cam.zoom) + sx, cam.y + lerp(2.6, 4.5, cam.zoom) + sy, z);
+  look.set(cam.x + sx, cam.y + lerp(lerp(1.72, 2.5, portrait), lerp(2.15, 1.2, portrait), cam.zoom) + sy, 0); camera.lookAt(look);
+  scene.fog.near += z - 18.5; scene.fog.far += z - 18.5;
+}
+
+let last = performance.now(), clockT = 0, splashT = 0;
+function frame(now) {
+  requestAnimationFrame(frame);
+  const raw = (now - last) / 1000; last = now; if (raw < 0.2) tuneQuality(raw * 1000);
+  tick(Math.min(raw, 1 / 20)); composer.render();
+}
+function tick(real) {
+  timeScale += (1 - timeScale) * Math.min(1, real * 2.2); const dt = real * timeScale; time += real;
+  if (holding && state === 'play') charge = Math.min(1, charge + dt / CHARGE_TIME);
+
+  if (state === 'play') {
+    const n = Math.max(1, Math.ceil(dt * 100)), events = [];
+    for (let i = 0; i < n && player.alive; i++) {
+      runTime += dt / n; level.update(runTime); step(player, level, dt / n, events);
+      if (buffered) { if (player.ground) doJump(buffered.c); else if ((buffered.t -= dt / n) < 0) buffered = null; }
+    }
+    streakT -= dt; if (streakT < 0) streak = 0;
+    for (const e of events) {
+      if (e.type === 'land' && e.impact > 1.2) { const k = clamp(e.impact / 15, 0.1, 1); hero.impulse(-2 - k * 5.5); dust.dust(player.x, player.y - R, k, sky.wet, tint()); sound.play('land', k); }
+      if (e.type === 'collect') { dust.collect(e.x, e.y); sound.play('collect', streak); streak++; streakT = 1.1; ui.pop(); }
+      if (e.type === 'crash') die(e.kind);
+    }
+    level.generate(player.x + 95); level.prune(player.x - 32); world.sync();
+    const near = level.solids.find((s) => s.x1 > player.x - 6), low = near ? near.top : 0;
+    if (state === 'play' && player.y < low - 5.5) die('fall');
+    whoosh -= dt; for (const f of level.forks) { const [fx] = forkPoint(f, FORK_LEN); if (whoosh < 0 && Math.abs(fx - player.x) < 1) { whoosh = 1.2; if (sound.ctx) sound.hiss(sound.ctx.currentTime, 0.3, 500, 0.16, 'bandpass', sound.fx, 1500); } }
+    if (player.ground && sky.wet > 0.4 && Math.random() < dt * 34) dust.spray(player.x - 0.5, player.y - R + 0.06);
+  } else {
+    if (state === 'title') { runTime += dt; level.update(runTime); }
+    if (state === 'dead') { if (lastDeath === 'fall') { player.vy -= 24 * dt; player.x += player.vx * dt; player.y += player.vy * dt; player.spin -= dt * 5; } if (time - endTime > (lastDeath === 'fall' ? 0.75 : 0.95)) showOver(); }
+    if (state === 'over' && lastDeath === 'fall') { player.vy -= 24 * dt; player.y = Math.max(player.y + player.vy * dt, -90); }
+  }
+
+  const grounded = !!player.ground && state !== 'dead' && state !== 'over';
+  hero.root.position.set(player.x, player.y, 0);
+  if (!hero.tumble) hero.wheel.rotation.z = player.spin + (state === 'title' ? Math.sin(time * 1.1) * 0.07 : 0);
+  hero.root.rotation.z = state === 'title' ? Math.sin(time * 1.1) * -0.025 : 0;
+  hero.update(dt, time, { speed: player.vx, vy: player.vy, grounded: grounded || state === 'title', charge: holding ? charge : 0, idle: state === 'title', dead: !player.alive && lastDeath !== 'fall' });
+
+  moveCameraAfterSky(real);
+  world.update(dt, runTime + (state === 'over' || state === 'dead' ? time - endTime : 0), sky.s.wind);
+  mats.setWeather(sky.wet, sky.night); mats.puff.color.copy(sky.pal.cl).lerp(new THREE.Color(1, 1, 1), 0.35);
+  if (sky.s.rain > 0.05) for (splashT += dt * sky.s.rain * 75; splashT > 1; splashT--) { const s = level.solids[Math.floor(Math.random() * level.solids.length)], x = lerp(s.x0, s.x1, Math.random()); if (Math.abs(x - cam.x) < 18 && s.type !== 'crate') dust.splash(x, s.top); }
+  dust.update(dt, renderer.domElement.height * 1.55);
+  bloom.strength = lerp(0.3, 0.62, sky.night) + sky.u.uGold.value * sky.u.uSunVis.value * 0.12;
+
+  ui.score(score(), player.cheese, Math.max(best, score()));
+  v3.set(player.x, player.y + R + 2.15, 0).project(camera); ui.charge(holding && state === 'play', charge, (v3.x * 0.5 + 0.5) * innerWidth, (0.5 - v3.y * 0.5) * innerHeight);
+  sound.night = sky.night; sound.ambience({ rain: sky.s.rain, wind: sky.s.wind, rolling: grounded && state === 'play' ? 1 : 0 });
+  if ((clockT -= real) < 0) { clockT = 1; showWeather(); }
+}
+// The sky sets the fog first; the camera then shifts it by its own distance.
+function moveCameraAfterSky(real) { sky.update(real, time, camera, player.alive ? player : { x: player.x, y: cam.y }, renderer.domElement.height * 1.55); moveCamera(real); }
+
+ui.muted(sound.muted); newRun(false); cam.x = player.x - (innerWidth > innerHeight ? 2.15 : 0);
+if (location.hash === '#debug') window.cheeseRoller = { get player() { return player; }, get level() { return level; }, get state() { return state; }, get quality() { return quality; }, set quality(q) { quality = q; resize(); }, get time() { return runTime; }, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
+requestAnimationFrame(frame);
