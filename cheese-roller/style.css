@@ -156,3 +156,10 @@ body:not(.play) #fx { display: none; }
 @media (max-height: 480px) and (min-aspect-ratio: 23/20) { #start { padding-top: 10px; gap: 6px; justify-content: center; } #logo { width: min(100%, 88vh); } #start .row { max-width: 420px; } }
 #over .card { max-width: 94vw; }
 @media (max-height: 480px) { .over #weather, .over #scorebox { opacity: 0; } #over .go { font-size: 17px; padding: 8px 16px; } #over kbd { font-size: 15px; padding: 2px 12px; } #over .row { gap: 10px; } #over .card p, .bank { margin-bottom: 10px; } }
+
+/* The host shows a small badge in the bottom right corner, so buttons stay clear of it. */
+@media (max-aspect-ratio: 23/20) { #start { padding-bottom: 78px; } #shop { padding-bottom: 76px; } }
+@media (min-aspect-ratio: 23/20) { #shop { padding-bottom: 78px; } }
+@media (max-height: 480px) and (min-aspect-ratio: 23/20) { #shop { padding: 8px 214px 12px 10px; } }
+@media (max-height: 480px) and (min-aspect-ratio: 23/20) { .panel .row { gap: 8px; } .panel .go { font-size: 15px; padding: 8px 11px; gap: 8px; } .panel kbd { font-size: 14px; padding: 2px 9px; } #buy { min-width: 0; flex: 1 1 0; } }
+@media (max-height: 480px) and (max-width: 640px) and (min-aspect-ratio: 23/20) { .panel .go kbd, .panel .go .k { display: none; } .panel .go .t { display: inline; } }

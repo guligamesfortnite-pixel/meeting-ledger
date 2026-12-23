@@ -211,7 +211,9 @@ function moveCamera(dt) {
   cam.zoom += ((title ? 0 : 1) - cam.zoom) * k(2.6);
   const width = 2 * Math.tan(camera.fov * Math.PI / 360) * camera.aspect, dist = Math.max(18.5, 11.8 / width) * (1 + 0.2 * clamp((player.vx - START_SPEED) / 7, 0, 1)), ahead = Math.min(6, dist * width * 0.29);
   cam.shop = (cam.shop ?? 0) + ((inShop ? 1 : 0) - (cam.shop ?? 0)) * k(inShop ? 3 : 6);
-  if (inShop) { cam.off += (1.75 * (1 - portrait) - cam.off) * k(3); cam.x = player.x + cam.off; }
+  // On a phone held sideways the shop panel sits further left, so the mouse moves into the space beside it.
+  const beside = innerHeight <= 480 && camera.aspect >= 1.15 ? 0.5 - (innerWidth - 214 - Math.min(500, innerWidth * 0.47)) / 2 / innerWidth : 0;
+  if (inShop) { cam.off += ((beside ? beside * width * 9 - 0.35 : 1.75 * (1 - portrait)) - cam.off) * k(3); cam.x = player.x + cam.off; }
   else if (swing) cam.x += (ride.gate.hx + 1.5 - cam.x) * k(3);
   else cam.x += (player.x + (title ? -2.15 * (1 - portrait) : ahead) - cam.x) * k(title ? 3 : 7);
   if (!title && player.alive && state === 'play' && !player.ride) cam.x = Math.max(cam.x, player.x + ahead - 3);
