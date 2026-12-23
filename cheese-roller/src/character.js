@@ -1,6 +1,7 @@
 // The mouse and its cheese wheel, built from simple rounded shapes.
 import * as THREE from 'three';
 import { R, clamp } from './logic.js';
+import { buildSweater, plainWheel } from './skins.js';
 
 const V = (x, y, z) => new THREE.Vector3(x, y, z);
 
@@ -72,8 +73,8 @@ class Tail {
 
 export class Character {
   constructor(mats) {
-    this.root = new THREE.Group();
-    this.wheel = cheeseWheel(mats);
+    this.root = new THREE.Group(); this.mats = mats; this.wheels = { swiss: cheeseWheel(mats) }; this.knits = {}; this.knit = null;
+    this.wheel = new THREE.Group(); this.wheel.add(this.wheels.swiss);
     this.mouse = new THREE.Group();      // squash and stretch happen here
     this.lean = new THREE.Group();       // balance and direction
     this.root.add(this.wheel, this.mouse); this.mouse.add(this.lean);
@@ -95,7 +96,7 @@ export class Character {
     this.tail = new Tail(m.pink); this.body.add(this.tail.mesh);
 
     // A small red scarf with a fluttering end.
-    const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.072, 12, 30), m.scarf);
+    const scarf = this.scarf = new THREE.Mesh(new THREE.TorusGeometry(0.225, 0.072, 12, 30), m.scarf);
     scarf.rotation.set(Math.PI / 2, 0.16, 0); scarf.position.set(0.02, 0.715, 0); scarf.castShadow = true; this.body.add(scarf);
     this.flaps = [0.1, -0.06].map((z, i) => {
       const f = new THREE.Group(), s = add(f, m.scarf, [-0.17, 0, 0], [0.2, 0.062, 0.03]); s.receiveShadow = false;
@@ -150,6 +151,17 @@ export class Character {
     });
   }
 
+  setCheese(skin) {
+    this.wheels[skin.id] ??= plainWheel(skin, this.mats); this.wheel.clear(); this.wheel.add(this.wheels[skin.id]);
+    this.skinMats = this.wheels[skin.id].userData.mats ?? [];
+  }
+  setSweater(item) {
+    if (this.knit) for (const o of [this.knit.body, this.knit.head, ...this.knit.arms]) o.removeFromParent();
+    this.knit = item.main ? (this.knits[item.id] ??= buildSweater(item)) : null;
+    this.scarf.visible = !this.knit; for (const f of this.flaps) f.visible = !this.knit;
+    if (this.knit) { this.body.add(this.knit.body); this.head.add(this.knit.head); this.arms.forEach((a, i) => a.add(this.knit.arms[i])); }
+  }
+
   impulse(v) { this.squashV += v; this.wheelSquashV += v * 0.4; }
 
   reset() {
@@ -195,6 +207,7 @@ export class Character {
     this.nose.scale.setScalar(0.05 * (1 + Math.max(0, Math.sin(t * 13)) * (Math.sin(t * 0.9) > 0.3 ? 0.15 : 0)));
     this.whiskers.forEach((w, i) => { w.rotation.x = Math.sin(t * 11 + i) * 0.035; });
 
+    this.knit?.update(t);
     this.blinkT -= dt;
     if (this.blinkT < -0.13) this.blinkT = Math.random() < 0.2 ? 0.12 : 1.4 + Math.random() * 2.8;
     const shut = s.dead || this.blinkT < 0;

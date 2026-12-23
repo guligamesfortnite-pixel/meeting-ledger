@@ -15,6 +15,16 @@ The game opens in your browser (or go to http://localhost:5173).
 - **Space**, touch or mouse: hold to charge, let go to jump. Hold longer to jump higher and farther.
 - **1-6**: try a sky (sunny, sunset, night, cloudy, rain, storm). **0** returns to the live sky.
 - **M**: sound on or off.
+- The longer you roll, the faster the cheese gets.
+
+## Item shop
+
+Cheese you collect is saved and buys skins, from the start screen or after a run. Tap anything to try it on.
+
+- **Cheeses** leave a trail that shows how they really smell, from hazelnuts (Swiss) to old gym socks (Limburger).
+- **Sweaters** are knitted stitch by stitch, mostly for Christmas.
+
+To add or reprice an item, edit the lists in `src/skins.js`.
 
 ## Notes
 

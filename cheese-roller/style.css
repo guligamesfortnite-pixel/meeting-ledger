@@ -54,3 +54,49 @@ kbd { font: inherit; font-size: 18px; background: var(--cream); border-radius: 1
 @media (max-width: 620px) { .score { font-size: 42px; } #scorebox { left: 16px; } #weather { right: 72px; } .clock { font-size: 21px; } .wtext { font-size: 13px; } #wicon svg { width: 36px; height: 36px; } #mute { right: 14px; } .final { font-size: 68px; } .how { font-size: 17px; } }
 @media (max-height: 480px) { #start { padding-top: 40px; gap: 10px; } .card { padding: 12px 32px 20px; } .final { font-size: 50px; } .how { font-size: 16px; } }
 @media (prefers-reduced-motion: reduce) { #logo g.l, .score.pop { animation: none; } .card { transition: none; } }
+
+/* Speed-up message */
+#toast { position: fixed; z-index: 2; left: 50%; top: 21%; font-size: clamp(30px, 5vw, 54px); font-weight: 800; color: #ffd86b; paint-order: stroke fill; -webkit-text-stroke: 10px #5a2f16; opacity: 0; transform: translateX(-50%); pointer-events: none; white-space: nowrap; }
+#toast.go-now { animation: zip 1.3s ease-out; }
+@keyframes zip { 0% { opacity: 0; transform: translateX(-90%) skewX(-14deg) scale(.8); } 16%, 66% { opacity: 1; transform: translateX(-50%) skewX(-7deg); } 100% { opacity: 0; transform: translateX(30%) skewX(-14deg); } }
+
+/* Item shop */
+.row { display: flex; gap: 12px; justify-content: center; flex-wrap: wrap; }
+.go.alt { background: linear-gradient(#f4776a, #dd4038); color: #fff8ec; box-shadow: inset 0 2px 0 #ffb7ab, 0 6px 0 #97241f, 0 14px 24px #2a163055; }
+.go.alt:active { box-shadow: inset 0 2px 0 #ffb7ab, 0 2px 0 #97241f; }
+.bank { display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+.wallet { display: inline-flex; align-items: center; gap: 6px; background: #ffe2a0; border-radius: 99px; padding: 3px 14px 3px 8px; }
+.bank .wallet { margin-left: 10px; }
+.shop #scorebox, .shop #weather { opacity: 0; }
+.shop #shop { opacity: 1; visibility: visible; }
+#shop { align-items: flex-end; justify-content: center; padding: 76px 24px 20px; z-index: 1; }
+.panel { pointer-events: none; width: min(500px, 47vw); max-height: 100%; display: flex; flex-direction: column; gap: 12px; background: var(--cream); color: var(--ink); border-radius: 32px; padding: 20px 22px 26px; box-shadow: 0 9px 0 #d9b27a, 0 26px 50px #1a0e2455; }
+.shop .panel { pointer-events: auto; }
+.panel header { display: flex; justify-content: space-between; align-items: center; }
+.panel h2 { font-size: 30px; font-weight: 800; } .panel .wallet { font-size: 22px; }
+.tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #f1ddb6; border-radius: 18px; padding: 5px; }
+.tabs button { font: inherit; font-size: 17px; font-weight: 800; color: #7a5636; border: 0; background: none; border-radius: 14px; min-height: 44px; cursor: pointer; }
+.tabs [aria-selected=true] { background: #fff; color: var(--ink); box-shadow: 0 2px 5px #5a2f1633; }
+#items { flex: 1 1 auto; min-height: 0; overflow-y: auto; touch-action: pan-y; display: grid; grid-template-columns: repeat(auto-fill, minmax(98px, 1fr)); gap: 10px; padding: 4px; scrollbar-width: thin; scrollbar-color: #d9b27a transparent; }
+.item { font: inherit; color: inherit; border: 3px solid transparent; background: #fbe7c1; border-radius: 20px; padding: 6px 4px 9px; display: grid; justify-items: center; align-content: start; gap: 3px; cursor: pointer; }
+.item:hover { background: #ffedca; } .item[aria-pressed=true] { border-color: #ef9f1f; background: #fff; }
+.item.worn { background: #dff0cf; } .item.worn[aria-pressed=true] { border-color: #63a844; }
+.pic { width: 78px; height: 78px; background: center/contain no-repeat; }
+.name { font-size: 14px; font-weight: 700; line-height: 1.12; min-height: 2.24em; display: grid; place-items: center; text-align: center; }
+.tag { font-size: 15px; font-weight: 800; display: inline-flex; align-items: center; gap: 3px; } .tag .wedge { width: 19px; height: 19px; }
+.worn .tag { color: #3c7a22; }
+.info { text-align: center; min-height: 62px; } .info h3 { font-size: 20px; font-weight: 800; } .info p { font-size: 16px; font-weight: 600; line-height: 1.3; text-wrap: balance; }
+.panel button:focus-visible { outline-color: #2a78c8; outline-offset: 1px; }
+#buy { min-width: 190px; justify-content: center; gap: 7px; }
+#buy:disabled { background: #e8d3a9; color: #8a6a48; box-shadow: inset 0 2px 0 #f7e9c8, 0 6px 0 #c9ac78; cursor: default; filter: none; transform: none; }
+#buy.done:disabled { background: #cfe6b9; color: #3c6a26; box-shadow: inset 0 2px 0 #e7f5d8, 0 6px 0 #9cc07c; }
+@media (max-aspect-ratio: 23/20) { #shop { align-items: center; justify-content: flex-end; padding: 0 10px 14px; } .panel { width: min(560px, 100%); max-height: 60%; padding: 14px 14px 20px; gap: 9px; border-radius: 26px; } #items { grid-auto-flow: column; grid-template-columns: none; grid-template-rows: auto; grid-auto-columns: 104px; overflow: auto hidden; touch-action: pan-x; flex: none; } .panel h2 { font-size: 24px; } .panel .go { font-size: 18px; padding: 11px 18px; } #buy { min-width: 150px; } }
+@media (max-height: 560px) and (min-aspect-ratio: 23/20) { #shop { padding: 10px 76px 14px 10px; } .panel { padding: 10px 16px 18px; gap: 7px; } .panel h2 { font-size: 21px; } .tabs button { min-height: 36px; } .info { min-height: 0; } .info h3 { font-size: 16px; } .info p { font-size: 14px; } .pic { width: 58px; height: 58px; } .panel .go { font-size: 17px; padding: 8px 16px; } }
+@media (max-width: 620px) { .best { margin-left: 8px; } .sub { font-size: 15px; } .card { padding: 22px 20px 30px; } .bank { font-size: 16px; } #scorebox { max-width: 60vw; } }
+@media (prefers-reduced-motion: reduce) { #toast.go-now { animation-timing-function: steps(1); } }
+.panel .row { flex-wrap: nowrap; } .panel .go { white-space: nowrap; }
+@media (min-aspect-ratio: 23/20) { .panel .go { font-size: 18px; padding: 11px 18px; } #buy { min-width: 170px; } .info { min-height: 48px; } }
+@media (max-height: 700px) and (min-aspect-ratio: 23/20) { #shop { padding: 14px 84px 18px 14px; } .panel { gap: 9px; padding: 14px 18px 22px; } .pic { width: 66px; height: 66px; } .panel h2 { font-size: 24px; } }
+@media (max-height: 560px) and (min-aspect-ratio: 23/20) { .panel { gap: 6px; padding: 9px 14px 16px; } .pic { width: 54px; height: 54px; } .panel .go { font-size: 16px; padding: 8px 14px; } .tabs button { min-height: 36px; } .info { min-height: 0; } .panel h2 { font-size: 20px; } }
+.panel > :not(#items) { flex: none; } #items { min-height: 96px; }
+@media (max-aspect-ratio: 23/20) { .panel { max-height: none; } }

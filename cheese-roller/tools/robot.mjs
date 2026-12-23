@@ -2,7 +2,7 @@
 import { step, jump, canJump } from '../src/logic.js';
 
 export const DT = 1 / 100, TICK = 6, CHARGES = [0, 0.2, 0.4, 0.6, 0.8, 1];
-export const HORIZON = 24;   // metres of lookahead
+export const HORIZON = 34;   // metres of lookahead
 let nodes = 0;
 
 export function advance(lvl, s, action, n = TICK) {

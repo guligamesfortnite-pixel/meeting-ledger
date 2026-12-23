@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Cheese Roller</title>
-<meta name="claude:search" content="Cheese Roller is a storybook 3D side-scrolling jumping game. A little mouse balances on a rolling cheese wheel along wooden platforms in the sky; hold Space or touch to charge a jump over gaps, mousetraps, crates and a swinging fork while collecting cheese. The sky follows the time in Israel, with sun, sunset, night, cloud, rain and storm.">
+<meta name="claude:search" content="Cheese Roller is a storybook 3D side-scrolling jumping game. A little mouse balances on a rolling cheese wheel along wooden platforms in the sky; hold Space or touch to charge a jump over gaps, mousetraps, crates and a swinging fork while collecting cheese to spend on cheese skins with scent trails and knitted Christmas sweaters. The sky follows the time in Israel, with sun, sunset, night, cloud, rain and storm.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#8accf6">
 <link rel="stylesheet" href="style.css">
@@ -14,7 +14,7 @@
 
 <div class="hud" id="scorebox">
   <div class="score" id="score">0</div>
-  <div class="sub"><svg viewBox="0 0 24 24" class="wedge"><path d="M2 15 L19 5 Q22 9 22 15 Z" fill="#ffd45a"/><path d="M2 15 H22 V20 Q22 21 21 21 H3 Q2 21 2 20 Z" fill="#ffb52e"/><circle cx="9" cy="18" r="1.6" fill="#d98a12"/><circle cx="16" cy="17.6" r="1.2" fill="#d98a12"/></svg><span id="cheese">0</span><span class="best">Best <b id="best">0</b></span></div>
+  <div class="sub"><svg viewBox="0 0 24 24" class="wedge"><path d="M2 15 L19 5 Q22 9 22 15 Z" fill="#ffd45a"/><path d="M2 15 H22 V20 Q22 21 21 21 H3 Q2 21 2 20 Z" fill="#ffb52e"/><circle cx="9" cy="18" r="1.6" fill="#d98a12"/><circle cx="16" cy="17.6" r="1.2" fill="#d98a12"/></svg><span id="cheese">0</span><span class="best">Best <b id="best">0</b></span><span class="best">Speed <b id="speed">1.0×</b></span></div>
 </div>
 
 <div class="hud" id="weather">
@@ -25,11 +25,14 @@
 
 <div id="charge" aria-hidden="true"><i></i></div>
 
+<div id="toast" role="status"></div>
+
 <div id="start" class="screen">
   <div id="logo" role="heading" aria-level="1" aria-label="Cheese Roller"></div>
   <div class="foot">
     <p class="how">Hold to charge, let go to jump. Hold longer to jump higher.</p>
-    <button class="go" id="play"><kbd>Space</kbd><span class="k">to roll</span><span class="t">Tap to roll</span></button>
+    <div class="row"><button class="go" id="play" data-roll="1"><kbd>Space</kbd><span class="k">to roll</span><span class="t">Tap to roll</span></button>
+    <button class="go alt" data-shop="1">Item shop</button></div>
   </div>
 </div>
 
@@ -38,9 +41,21 @@
     <h2 id="why">Oh, crumbs!</h2>
     <div class="final" id="final">0</div>
     <p id="detail"></p>
-    <button class="go" id="again"><kbd>Space</kbd><span class="k">to roll again</span><span class="t">Tap to roll again</span></button>
+    <div class="bank"><svg viewBox="0 0 24 24" class="wedge"><path d="M2 15 L19 5 Q22 9 22 15 Z" fill="#ffd45a"/><path d="M2 15 H22 V20 Q22 21 21 21 H3 Q2 21 2 20 Z" fill="#ffb52e"/><circle cx="9" cy="18" r="1.6" fill="#d98a12"/><circle cx="16" cy="17.6" r="1.2" fill="#d98a12"/></svg><b id="earned">+0</b> this run<span class="wallet"><svg viewBox="0 0 24 24" class="wedge"><path d="M2 15 L19 5 Q22 9 22 15 Z" fill="#ffd45a"/><path d="M2 15 H22 V20 Q22 21 21 21 H3 Q2 21 2 20 Z" fill="#ffb52e"/><circle cx="9" cy="18" r="1.6" fill="#d98a12"/><circle cx="16" cy="17.6" r="1.2" fill="#d98a12"/></svg><b>0</b> to spend</span></div>
+    <div class="row"><button class="go" id="again" data-roll="1"><kbd>Space</kbd><span class="k">to roll again</span><span class="t">Roll again</span></button>
+    <button class="go alt" data-shop="1">Item shop</button></div>
   </div>
 </div>
+
+<section id="shop" class="screen" aria-label="Item shop">
+  <div class="panel">
+    <header><h2>Item shop</h2><span class="wallet"><svg viewBox="0 0 24 24" class="wedge"><path d="M2 15 L19 5 Q22 9 22 15 Z" fill="#ffd45a"/><path d="M2 15 H22 V20 Q22 21 21 21 H3 Q2 21 2 20 Z" fill="#ffb52e"/><circle cx="9" cy="18" r="1.6" fill="#d98a12"/><circle cx="16" cy="17.6" r="1.2" fill="#d98a12"/></svg><b>0</b></span></header>
+    <div class="tabs" role="tablist"><button id="tab-cheese" role="tab">Cheeses</button><button id="tab-sweater" role="tab">Sweaters</button></div>
+    <div id="items"></div>
+    <div class="info"><h3 id="iname"></h3><p id="inote"></p></div>
+    <div class="row"><button class="go alt" id="buy"></button><button class="go" id="shoproll" data-roll="1"><kbd>Space</kbd><span class="k">to roll</span><span class="t">Roll!</span></button></div>
+  </div>
+</section>
 <div id="fail" hidden>This game needs WebGL, which this browser has turned off. Try a current version of Chrome, Edge, Firefox or Safari.</div>
 <script type="module" src="src/main.js"></script>
 </body>

@@ -2,10 +2,10 @@
 const hz = (n) => 440 * 2 ** ((n - 69) / 12);
 const CHORDS = [[53, 60, 64, 69], [57, 60, 64, 67], [58, 62, 65, 69], [60, 64, 67, 70], [53, 57, 60, 64], [50, 57, 60, 65], [55, 58, 62, 65], [48, 55, 58, 64]];
 const SCALE = [65, 67, 69, 72, 74, 77, 79, 81, 84];
-const BEAT = 60 / 92 / 2;   // eighth notes
+const EIGHTH = 60 / 92 / 2;   // eighth notes
 
 export class Sound {
-  constructor(muted) { this.muted = muted; this.night = 0; this.rainAmt = 0; this.ctx = null; this.playing = false; }
+  constructor(muted) { this.muted = muted; this.night = 0; this.pace = 1; this.ctx = null; this.playing = false; }
 
   // Browsers only allow sound after a key press or tap.
   start() {
@@ -46,7 +46,7 @@ export class Sound {
   pluck(t, n, vol) { this.note(t, hz(n), 1.5, { vol }); this.note(t, hz(n) * 3.01, 0.3, { vol: vol * 0.22 }); this.note(t, hz(n) * 2, 0.7, { vol: vol * 0.25 }); }
 
   schedule() {
-    const c = this.ctx; if (c.state !== 'running') return;
+    const c = this.ctx; if (c.state !== 'running') return; const BEAT = EIGHTH / this.pace;
     if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;   // after a sleeping tab
     while (this.next < c.currentTime + 0.2) {
       const t = this.next, i = this.stepN++, s = i % 8, chord = CHORDS[Math.floor(i / 8) % CHORDS.length], calm = this.night > 0.5 || !this.playing;
@@ -79,6 +79,9 @@ export class Sound {
     if (name === 'whee') this.note(t, 900, 0.85, { slide: 190, vol: 0.13, to });
     if (name === 'over') [72, 69, 65, 60].forEach((n, i) => { this.note(t + 0.15 + i * 0.15, hz(n), 0.6, { type: 'triangle', vol: 0.13, to }); });
     if (name === 'best') [72, 77, 81, 84].forEach((n, i) => { this.note(t + 0.15 + i * 0.11, hz(n), 0.7, { vol: 0.14, to }); });
+    if (name === 'pick') this.pluck(t, 76, 0.12);
+    if (name === 'buy') { [77, 81, 84, 89].forEach((n, i) => this.pluck(t + i * 0.08, n, 0.15)); for (let i = 0; i < 6; i++) this.note(t + 0.3 + i * 0.05, 2600 + Math.random() * 2200, 0.16, { vol: 0.035, to }); }
+    if (name === 'faster') { this.hiss(t, 0.55, 500, 0.2, 'bandpass', to, 3400); this.note(t, 330, 0.4, { type: 'triangle', slide: 880, vol: 0.09, to }); }
     if (name === 'thunder') { const d = t + 0.25 + Math.random() * 0.9; this.hiss(d, 0.5, 900, 0.32, 'lowpass', this.fx, 200); this.hiss(d + 0.1, 3.2, 230, 0.8, 'lowpass', this.fx, 60); }
   }
 }

@@ -36,6 +36,8 @@ export class UI {
   text(id, v) { if (this.shown[id] !== v) { this.shown[id] = v; $(id).textContent = v; } }
   state(s) { document.body.className = s; }
   score(n, cheese, best) { this.text('score', String(n)); this.text('cheese', String(cheese)); this.text('best', String(best)); }
+  speed(v) { this.text('speed', `${v.toFixed(1)}\u00d7`); }
+  toast(msg) { const e = $('toast'); e.textContent = msg; e.classList.remove('go-now'); void e.offsetWidth; e.classList.add('go-now'); }
   pop() { const e = $('score'); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
   charge(on, v, x, y) {
     const e = $('charge'); e.classList.toggle('on', on); if (!on) return;
@@ -47,5 +49,5 @@ export class UI {
     if (this.icon !== w.icon) { this.icon = w.icon; $('wicon').innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${ICON[w.icon]}</svg>`; }
   }
   muted(m) { const b = $('mute'); b.setAttribute('aria-label', m ? 'Turn sound on' : 'Mute sound'); b.setAttribute('aria-pressed', m); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SPEAKER}${m ? '<path d="M16.5 9.5 L21.5 14.5 M21.5 9.5 L16.5 14.5" stroke="#e5473f" stroke-width="2.2" stroke-linecap="round"/>' : '<path d="M16 9 Q18 12 16 15 M18.6 6.6 Q22.4 12 18.6 17.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'}</svg>`; }
-  over({ title, score, detail }) { this.text('why', title); this.text('final', String(score)); this.text('detail', detail); }
+  over({ title, score, detail, earned }) { this.text('earned', `+${earned}`); this.text('why', title); this.text('final', String(score)); this.text('detail', detail); }
 }

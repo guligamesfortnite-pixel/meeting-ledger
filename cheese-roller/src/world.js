@@ -41,6 +41,7 @@ export function makeMaterials() {
     blush: new S({ color: '#ff9fa6', roughness: 1, transparent: true, opacity: 0.75 }), line: new S({ color: '#4a3036', roughness: 0.8 }),
     whisker: new S({ color: '#fffaf2', roughness: 0.6, emissive: '#ffffff', emissiveIntensity: 0.25 }), scarf: new S({ color: '#e5473f', roughness: 0.85 }),
     puff: new S({ color: '#ffffff', roughness: 1, emissive: '#ffffff', emissiveIntensity: 0.12 }),
+    label: new S({ color: '#fff3d6', roughness: 0.6 }),
     lamp: new S({ color: '#ffe2a0', emissive: '#ffae42', emissiveIntensity: 0.3, roughness: 0.4 }),
   };
   m.flags = ['#ef6a5b', '#ffd15c', '#5fb8b0', '#f6a6b2'].map((c) => new S({ color: c, roughness: 0.9, side: THREE.DoubleSide }));

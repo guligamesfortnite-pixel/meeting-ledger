@@ -15,7 +15,11 @@ const EDGE = 0.32 * R;             // how far past an edge the wheel still balan
 export const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 
-export function speedAt(x) { return 5.6 + 3.5 * (1 - Math.exp(-Math.max(0, x) / 1500)); }
+// The longer the run, the faster the cheese: gentle for the first 20 seconds, then it keeps building.
+export const START_SPEED = 5.6;
+export function speedAt(x) { x = Math.max(0, x); return START_SPEED + 7.6 * (1 - Math.exp(-((x / 900) ** 1.15))); }
+// Charging speeds up a little too, so a full jump never eats the whole platform.
+export function chargeTime(x) { return CHARGE_TIME * Math.sqrt(START_SPEED / speedAt(x)); }
 export function jumpVy(c) { return lerp(VY_MIN, VY_MAX, c); }
 
 // Horizontal distance covered by a jump with charge c when it comes down at height dh.
@@ -35,15 +39,19 @@ function rng(seed) {
   };
 }
 
+// Faster stretches of the course get longer platforms, so there is always time to react.
+const stretch = (x) => Math.max(1, speedAt(x) / 7.4);
+
 export class Level {
-  constructor(seed) {
-    this.rand = rng(seed);
+  // flat: an endless empty boardwalk, used behind the item shop.
+  constructor(seed, flat = false) {
+    this.rand = rng(seed); this.flat = flat;
     this.solids = []; this.traps = []; this.forks = []; this.cheeses = [];
     this.id = 1; this.time = 0;
     this.sinceMover = 0; this.sinceFork = 0; this.lastKind = '';
     this.plat(-22, 24, 0);
     this.x = 24; this.top = 0;
-    this.row(9, 0, 4);
+    if (!flat) this.row(9, 0, 4);
     this.generate(90);
   }
   between(a, b) { return a + (b - a) * this.rand(); }
@@ -69,6 +77,7 @@ export class Level {
   generate(untilX) { while (this.x < untilX) this.segment(); }
 
   segment() {
+    if (this.flat) { this.plat(this.x, this.x + 21, 0); this.x += 21; return; }
     const x = this.x, d = clamp((x - 115) / 1100, 0, 1), easy = x < 118;
     this.sinceMover++; this.sinceFork++;
 
@@ -83,7 +92,7 @@ export class Level {
       this.sinceMover = 0;
       const axis = this.rand() < 0.6 ? 'y' : 'x';
       const amp = axis === 'y' ? this.between(0.5, 0.75 + 0.45 * d) : this.between(0.6, 1 + 0.6 * d);
-      const len = this.between(6.2, 7.6) - 1.2 * d;
+      const len = (this.between(6.2, 7.6) - 1.2 * d) * stretch(x);
       const slack = axis === 'x' ? amp : 0, rise = axis === 'y' ? amp : 0;
       const g1 = this.between(1.7 + slack, Math.max(1.9 + slack, safe(rise, slack) * (0.65 + 0.2 * d)));
       const x0 = x + g1;
@@ -106,15 +115,15 @@ export class Level {
 
   // Adds the next long platform with whatever sits on it.
   finish(x0, top, d, easy) {
-    let len, features = [];
+    let len, features = []; const k = stretch(x0), pad = 6.5 * k;
     if (easy) len = this.between(14, 19);
     else if (x0 > 440 && this.sinceFork > 4 && this.rand() < 0.45) {
-      this.sinceFork = 0; features.push('fork'); len = this.between(17, 20);
+      this.sinceFork = 0; features.push('fork'); len = this.between(17, 20) * k;
     } else {
       const max = x0 < 260 ? 1 : x0 < 700 ? 2 : 3, n = Math.min(max, Math.floor(this.rand() * (max + 0.75)));
       for (let i = 0; i < n; i++) features.push(x0 > 200 && this.rand() < 0.5 ? 'crate' : 'trap');
-      const space = 8 + 1.6 * d;
-      len = n ? 6.5 + space * (n - 1) + 6.5 + 1.5 * this.rand() : this.between(9, 14) - 2 * d;
+      const space = (8 + 1.6 * d) * k;
+      len = n ? pad * 2 + space * (n - 1) + 1.5 * this.rand() : (this.between(9, 14) - 2 * d) * k;
     }
     const s = this.plat(x0, x0 + len, top);
     if (features[0] === 'fork') {
@@ -123,9 +132,9 @@ export class Level {
       this.forks.push({ id: this.id++, px, py: top + 3.75 + FORK_LEN, amp: this.between(0.45, 0.62), period: this.between(2.8, 3.4), phase: this.rand() * 6.28, angle: 0 });
       this.row(px - 2.7, top, 5);
     } else if (features.length) {
-      const span = len - 13;
+      const span = len - pad * 2;
       features.forEach((f, i) => {
-        const fx = x0 + 6.5 + (features.length > 1 ? span * i / (features.length - 1) : span * 0.5);
+        const fx = x0 + pad + (features.length > 1 ? span * i / (features.length - 1) : span * 0.5);
         if (f === 'trap') {
           this.traps.push({ id: this.id++, x: fx, top, w: 1.25, h: 0.3, snapped: false });
           if (this.rand() < 0.7) this.arc(fx - reach(fx, 0.2) / 2, top, 0.2, 3, 1e9);

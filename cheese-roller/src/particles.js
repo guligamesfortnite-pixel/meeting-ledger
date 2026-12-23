@@ -6,6 +6,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 
 export class Particles {
   constructor(scene) {
+    this.crumbs = [1, 0.62, 0.1];
     const map = dot();
     this.pools = { soft: this.pool(scene, 260, THREE.NormalBlending, map), glow: this.pool(scene, 260, THREE.AdditiveBlending, map) };
     const N = this.R = 70;
@@ -31,7 +32,7 @@ export class Particles {
     if (wet > 0.3) for (let i = 0; i < 18; i++) this.drop(x + rand(-0.4, 0.4), y + 0.05, 1.8);
     for (let i = 0; i < 5 * power; i++) this.crumb(x, y + 0.15, 1);
   }
-  crumb(x, y, k) { this.add('soft', { x, y, z: rand(0, 0.8), vx: rand(-3, 3) * k, vy: rand(2, 5.5) * k, vz: rand(0, 2), g: 16, size: rand(0.1, 0.2), life: rand(0.4, 0.8), c: [1, 0.62, 0.1], a: 1 }); }
+  crumb(x, y, k) { this.add('soft', { x, y, z: rand(0, 0.8), vx: rand(-3, 3) * k, vy: rand(2, 5.5) * k, vz: rand(0, 2), g: 16, size: rand(0.1, 0.2), life: rand(0.4, 0.8), c: this.crumbs, a: 1 }); }
   collect(x, y) {
     for (let i = 0; i < 15; i++) { const a = i / 15 * 6.28 + rand(-0.2, 0.2), v = rand(1.6, 4.2); this.add('glow', { x, y, z: 0.4, vx: Math.cos(a) * v + 3, vy: Math.sin(a) * v, vz: rand(0, 1.5), drag: 3, size: rand(0.16, 0.42), life: rand(0.35, 0.75), c: [1.6, 1.05, 0.35], a: 1 }); }
     this.add('glow', { x, y, z: 0.5, vx: 3, size: 1.3, grow: 1.2, life: 0.2, c: [0.8, 0.5, 0.15], a: 0.45 });
