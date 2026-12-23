@@ -131,3 +131,28 @@ body:not(.today) .if-day, .today .if-free { display: none !important; }
 @keyframes fxin { from { opacity: 0; transform: scale(.4); } }
 body:not(.play) #fx { display: none; }
 @media (max-width: 620px) { #fx { left: 14px; top: 100px; } .fx b { font-size: 15px; } .dial { width: 44px; height: 44px; } .dial svg { width: 34px; height: 34px; padding: 5px; } }
+
+/* Storybook */
+#story { justify-content: center; padding: 12px; }
+.story #story { opacity: 1; visibility: visible; } .story #story .card { transform: none; pointer-events: auto; }
+.story #start, .story #over { opacity: 0; visibility: hidden; } .story #start .go, .story #over .go { pointer-events: none; }
+#story .card { width: min(560px, 100%); max-height: 100%; padding: 18px 18px 26px; display: flex; flex-direction: column; align-items: center; gap: 12px; }
+#sleaf { width: 100%; } #sleaf.flip { animation: leaf .35s ease-out; }
+@keyframes leaf { from { opacity: 0; transform: translateX(14px); } }
+#spic { border-radius: 22px; overflow: hidden; aspect-ratio: 360 / 150; } #spic svg { display: block; width: 100%; height: 100%; }
+.words { padding: 12px 14px 0; min-height: 168px; } .words h2 { font-size: 27px; margin-bottom: 4px; } #story .words p { font-size: 18px; font-weight: 600; line-height: 1.38; margin: 0; text-wrap: pretty; }
+.missing h2 { color: #8a6a48; }
+.turn { display: flex; align-items: center; gap: 14px; font-size: 16px; font-weight: 700; color: #7a5636; font-variant-numeric: tabular-nums; }
+.turn button { width: 48px; height: 48px; border: 0; border-radius: 50%; background: #ffd06a; cursor: pointer; display: grid; place-items: center; box-shadow: 0 4px 0 #c97a14; } .turn button:active { transform: translateY(3px); box-shadow: 0 1px 0 #c97a14; }
+.turn button:disabled { background: #f1ddb6; box-shadow: 0 4px 0 #dcc397; opacity: .55; cursor: default; transform: none; } .turn svg { width: 26px; height: 26px; fill: none; stroke: var(--ink); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; }
+#spage { min-width: 104px; text-align: center; } #story .card button:focus-visible { outline-color: #2a78c8; }
+#snew { background: #dd4038; color: #fff; border-radius: 99px; min-width: 26px; padding: 2px 8px; font-size: 16px; text-align: center; margin: -4px -8px -4px 0; } #snew[hidden], #ostory[hidden] { display: none; }
+@media (max-width: 620px) { .words { min-height: 214px; padding: 10px 4px 0; } #story .words p { font-size: 17px; } }
+@media (max-height: 600px) and (min-aspect-ratio: 23/20) { #story .card { width: min(780px, 100%); padding: 14px 16px 22px; gap: 8px; } #sleaf { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; align-items: center; text-align: left; } #spic { aspect-ratio: auto; height: min(236px, 52vh); } .words { min-height: 0; padding: 0; } .words h2 { font-size: 24px; } #story .words p { font-size: 16px; } .turn button { width: 44px; height: 44px; } #sback { font-size: 17px; padding: 9px 20px; } }
+@media (prefers-reduced-motion: reduce) { #sleaf.flip { animation: none; } }
+.go { white-space: nowrap; } #ostory, #oday { text-align: center; }
+.story #weather, .story #scorebox { opacity: 0; }
+@media (max-height: 480px) { .story #mute { visibility: hidden; } #start .go { font-size: 17px; padding: 8px 16px; } #start .row { gap: 10px; } #start kbd { font-size: 15px; padding: 2px 12px; } .foot { gap: 8px; } }
+@media (max-height: 480px) and (min-aspect-ratio: 23/20) { #start { padding-top: 10px; gap: 6px; justify-content: center; } #logo { width: min(100%, 88vh); } #start .row { max-width: 420px; } }
+#over .card { max-width: 94vw; }
+@media (max-height: 480px) { .over #weather, .over #scorebox { opacity: 0; } #over .go { font-size: 17px; padding: 8px 16px; } #over kbd { font-size: 15px; padding: 2px 12px; } #over .row { gap: 10px; } #over .card p, .bank { margin-bottom: 10px; } }

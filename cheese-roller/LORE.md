@@ -1,6 +1,6 @@
 # The Legend of the Great Wheel
 
-*A draft. None of this is in the game yet.*
+*The full story. The shorter pages players find in the game are in `src/lore.js`.*
 
 ## The story
 

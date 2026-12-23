@@ -16,6 +16,7 @@ import { Trail } from './trail.js';
 import { Shop, WEDGE } from './shop.js';
 import { Vision, SKY } from './vision.js';
 import { POWERS } from './powers.js';
+import { Book } from './lore.js';
 import { LANDS } from './lands.js';
 import { challenge, timeLeft } from './daily.js';
 import { thumbnail } from './thumbs.js';
@@ -50,11 +51,15 @@ function wear(kind, item) {
 }
 const shop = new Shop(store, {
   wear: (k, it) => { wear(k, it); hero.impulse(3); }, tab: (k) => { shopTab = k; }, sound: (n) => sound.play(n),
-  thumb: (k, it) => thumbnail(renderer, scene.environment, mats, k, it), bought: () => { hero.impulse(6); dust.collect(player.x + 0.6, player.y + R + 0.6); dust.collect(player.x, player.y + R + 1.2); },
+  thumb: (k, it) => thumbnail(renderer, scene.environment, mats, k, it), bought: () => { hero.impulse(6); dust.collect(player.x + 0.6, player.y + R + 0.6); dust.collect(player.x, player.y + R + 1.2); woolly(); },
 });
+// Story pages turn up while playing. The message waits a moment, so it never covers another one.
+let pageT = 0;
+const book = new Book(store, { sound: (n) => sound.play(n), found: () => { pageT = 1.5; } });
+const woolly = () => { if (shop.find('sweater', shop.on.sweater).main) book.find('sweaters'); };
 let shopTab = 'cheese', faster = 0;
 for (const k of ['cheese', 'sweater']) wear(k, shop.find(k, shop.on[k]));
-shop.money();
+shop.money(); woolly();
 
 let level, player, state = 'title', runTime = 0, endTime = 0, best = store.get('best', 0), bestAtStart = best, streak = 0, streakT = 0;
 let holding = false, charge = 0, buffered = null, timeScale = 1, shake = 0, whoosh = 0, lastDeath = '', time = 0;
@@ -84,7 +89,7 @@ function warmUp() { const j = jobs.shift(); if (!j) return; try { j(); } catch (
 
 function newRun(playing) {
   if (!playing || state !== 'title') sky.scatter();   // new hills for every run
-  setLand(0); vision.burst = vision.veil = 0; hinted = null;
+  book.close(); pageT = 0; setLand(0); vision.burst = vision.veil = 0; hinted = null;
   bonus = 0; if (!playing) today = null; else if (today) { today = challenge(); loadRecord(); ui.text('goal', String(today.goal)); }
   level = new Level(today ? today.seed : (Math.random() * 2 ** 31) | 0); player = newPlayer(); player.ground = level.solids[0];
   shop.close(); trail.clear(); hero.lookY = -0.72; faster = 1; runTime = 0; charge = 0; buffered = null; holding = false; timeScale = 1; streak = 0; bestAtStart = best;
@@ -101,13 +106,14 @@ function openShop() {
 // Powers. player.fx holds the seconds left of each one; rush is how fast time runs because of them.
 let rush = 1;
 function givePower(kind, x, y) {
-  const p = POWERS[kind], fx = player.fx; if (kind === 'fast') delete fx.slow; if (kind === 'slow') delete fx.fast;
+  book.find('bubbles'); const p = POWERS[kind], fx = player.fx; if (kind === 'fast') delete fx.slow; if (kind === 'slow') delete fx.fast;
   fx[kind] = p.time; ui.toast(p.shout); sound.play(p.good ? 'good' : 'bad'); dust.power(x, y, p.good); hero.impulse(p.good ? 4 : -4);
   if (kind === 'vanish') for (const c of level.cheeses) if (!c.taken && Math.abs(c.x - player.x) < 16) dust.collect(c.x, c.y);
 }
 const score = () => Math.floor(Math.max(0, player.far, player.x)) + player.cheese * 10;
 
 function press() {
+  if (book.isOpen) return;
   sound.start();
   if (state === 'title' || state === 'shop') { newRun(true); return; }
   if (state === 'dead' || state === 'over') { if (time - endTime > 0.45) { newRun(true); cam.x = player.x + 3; } return; }
@@ -128,6 +134,7 @@ function die(kind) {
   if (state !== 'play') return;
   player.alive = false; player.fx = {}; state = 'dead'; endTime = time; lastDeath = kind; holding = false; sound.playing = false;
   if (kind === 'fall') { const g = level.gates.find((o) => o.kind === 'swing' && player.x > o.x0 - 1 && player.x < o.hx + 14); if (g) kind = 'swing'; }
+  if (kind === 'trap' || kind === 'fork') book.find('cat');
   lastWhy = kind; if (kind === 'swing') lastDeath = kind = 'fall';
   if (kind === 'fall') sound.play('whee');
   else { hero.startTumble(); hero.impulse(-5); timeScale = 0.25; shake = 0.5; dust.burst(player.x + 0.6, player.y); sound.play(kind === 'trap' ? 'snap' : kind === 'fork' ? 'clang' : 'bonk'); }
@@ -147,6 +154,10 @@ function showWeather() { ui.weather(israelTime(), weather.target(), weather.forc
 const onButton = () => state !== 'play' && document.activeElement?.matches('button:focus-visible') && !document.activeElement.dataset.roll;
 addEventListener('keydown', (e) => {
   if (e.code === 'Space' && onButton()) return;
+  if (book.isOpen && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    if (e.code === 'Escape') { book.close(); return; }
+    if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) book.turn(e.code === 'ArrowLeft' ? -1 : 1); return; }
+  }
   if (e.code === 'Escape' && (state === 'shop' || (state === 'title' && today))) { newRun(false); return; }
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(); }
   else if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -154,7 +165,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyM') toggleMute();
 });
 addEventListener('keyup', (e) => { if (e.code === 'Space' && !onButton()) { e.preventDefault(); release(); } });
-addEventListener('pointerdown', (e) => { if ((e.target.closest('button, .panel, #daily') && !e.target.closest('[data-roll]')) || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); press(); });
+addEventListener('pointerdown', (e) => { if ((e.target.closest('button, .panel, #daily, #story') && !e.target.closest('[data-roll]')) || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); press(); });
 addEventListener('pointerup', release); addEventListener('pointercancel', release); addEventListener('blur', () => { holding = false; charge = 0; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 function toggleMute() { sound.start(); sound.setMuted(!sound.muted); store.set('muted', sound.muted); ui.muted(sound.muted); }
@@ -230,6 +241,7 @@ function tick(real) {
   const dt = real * timeScale * (state === 'play' ? rush : 1); vision.update(real, player.fx); world.hide += ((player.fx.vanish > 0 ? 1 : 0) - world.hide) * Math.min(1, real * 9); ui.powers(player.fx);
   if (holding && state === 'play') charge = Math.min(1, charge + dt / chargeTime(player.x));
 
+  if (state === 'play' && pageT > 0 && !(player.ride && !player.ride.through) && (pageT -= real) <= 0) { ui.toast('New story page!'); sound.play('good'); }
   if (state === 'play') {
     const n = Math.max(1, Math.ceil(dt * 100)), events = [];
     for (let i = 0; i < n && player.alive; i++) {
@@ -242,9 +254,9 @@ function tick(real) {
       if (e.type === 'collect') { dust.collect(e.x, e.y); sound.play('collect', streak); streak++; streakT = 1.1; ui.pop(); }
       if (e.type === 'power') givePower(e.kind, e.x, e.y);
       if (e.type === 'crash') die(e.kind);
-      if (e.type === 'ramp' || e.type === 'grab') { holding = false; charge = 0; buffered = null; sound.play(e.type); hero.impulse(-3); if (e.type === 'grab') ui.toast('Hold on tight!'); }
+      if (e.type === 'ramp' || e.type === 'grab') { holding = false; charge = 0; buffered = null; sound.play(e.type); hero.impulse(-3); if (e.type === 'grab') { ui.toast('Hold on tight!'); book.find('stars'); } }
       if (e.type === 'launch') { sound.play('launch'); hero.impulse(6); shake = 0.35; dust.power(player.x, player.y - 0.4, true); ui.toast('Wheeee!'); }
-      if (e.type === 'world') { const L = setLand(e.w); vision.burst = 0; vision.veil = 1; sound.play('warp'); ui.toast(`World ${e.land + 1}: ${L.name}`); }
+      if (e.type === 'world') { const L = setLand(e.w); vision.burst = 0; vision.veil = 1; sound.play('warp'); ui.toast(`World ${e.land + 1}: ${L.name}`); book.find(`w${e.w}`); }
       if (e.type === 'arrive') shake = 0.25;
     }
     const pace = speedAt(player.x) / START_SPEED; ui.speed(pace * rush); sound.pace = (1 + (pace - 1) * 0.28) * (0.5 + rush * 0.5);
@@ -297,5 +309,5 @@ function tick(real) {
 function moveCameraAfterSky(real) { sky.update(real, time, camera, player.alive ? player : { x: player.x, y: cam.y }, renderer.domElement.height * 1.55); moveCamera(real); }
 
 ui.muted(sound.muted); newRun(false); if (location.hash === '#daily') openDaily(); idle(warmUp); cam.x = player.x - (innerWidth > innerHeight ? 2.15 : 0);
-if (location.hash === '#debug') window.cheeseRoller = { get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, cam, setLand, over: () => { die('trap'); endTime -= 9; showOver(); }, jobs, get time() { return runTime; }, get today() { return today; }, get record() { return record; }, shop, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
+if (location.hash === '#debug') window.cheeseRoller = { get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, shop, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, cam, setLand, over: () => { die('trap'); endTime -= 9; showOver(); }, jobs, get time() { return runTime; }, get today() { return today; }, get record() { return record; }, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
 requestAnimationFrame(frame);

@@ -28,6 +28,10 @@ The ground is random too: gaps, heights, traps, stairs and stepping stones are n
 
 Names, colours and scenery are in `src/lands.js`; the ramps, swings and flights are in `src/logic.js`.
 
+## Story
+
+The **Story** button opens a book of twelve pages. Three are open from the start; the rest turn up the first time you reach a world, catch a swing, touch a bubble, get a sweater, or meet a trap or fork. Find them all to open the last one. The words and pictures are in `src/lore.js`; the full story is in `LORE.md`.
+
 ## Powers
 
 Roll or jump into a bubble to get its power for a few seconds.

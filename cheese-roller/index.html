@@ -34,7 +34,8 @@
     <p class="how">Hold to charge, let go to jump. Hold longer to jump higher.</p>
     <div class="row"><button class="go" id="play" data-roll="1"><kbd>Space</kbd><span class="k">to roll</span><span class="t">Tap to roll</span></button>
     <button class="go day" data-daily="1">Daily challenge</button>
-    <button class="go alt" data-shop="1">Item shop</button></div>
+    <button class="go alt" data-shop="1">Item shop</button>
+    <button class="go plain" data-story="1">Story<b id="snew" hidden></b></button></div>
   </div>
 </div>
 
@@ -48,7 +49,8 @@
     <button class="go day if-free" data-daily="1">Daily challenge</button>
     <button class="go day if-day" id="share">Copy my score</button>
     <button class="go alt" data-shop="1">Item shop</button>
-    <button class="go plain if-day" id="free">Free roll</button></div>
+    <button class="go plain if-day" id="free">Free roll</button>
+    <button class="go plain" id="ostory" data-story="1" hidden>Read new page</button></div>
   </div>
 </div>
 
@@ -59,6 +61,14 @@
     <dl><div><dt>Goal</dt><dd id="dgoal"></dd></div><div><dt>Prize</dt><dd id="dprize"></dd></div><div><dt>Your best today</dt><dd id="dbest"></dd></div></dl>
     <p id="dnote"></p>
     <div class="row"><button class="go" data-roll="1"><kbd>Space</kbd><span class="k">to roll</span><span class="t">Roll!</span></button><button class="go plain" id="dback">Back</button></div>
+  </div>
+</section>
+
+<section id="story" class="screen" aria-label="Story">
+  <div class="card">
+    <div id="sleaf"><div id="spic"></div><div class="words" aria-live="polite"><h2 id="stitle"></h2><p id="stext"></p></div></div>
+    <div class="turn"><button id="sprev" aria-label="Page before"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19"/></svg></button><span id="spage"></span><button id="snext" aria-label="Next page"><svg viewBox="0 0 24 24"><path d="M9 5 L16 12 L9 19"/></svg></button></div>
+    <button class="go plain" id="sback">Back</button>
   </div>
 </section>
 
