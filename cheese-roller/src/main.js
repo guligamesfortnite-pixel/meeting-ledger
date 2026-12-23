@@ -3,6 +3,7 @@ import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { Level, newPlayer, step, jump, canJump, clamp, lerp, R, FORK_LEN, START_SPEED, chargeTime, speedAt, forkPoint } from './logic.js';
 import { World, makeMaterials } from './world.js';
 import { Character } from './character.js';
@@ -30,7 +31,7 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.5
 const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
 const composer = new EffectComposer(renderer, target);
 const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.5, 0.65, 0.95);
-composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass());
+composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass()); composer.addPass(new FXAAPass());
 
 const ui = new UI(), sound = new Sound(store.get('muted', false)), weather = new Weather(showWeather);
 const mats = makeMaterials(), world = new World(scene, mats), hero = new Character(mats), dust = new Particles(scene);
@@ -122,18 +123,25 @@ addEventListener('click', (e) => { if (e.detail) document.activeElement?.blur();
 document.getElementById('mute').addEventListener('click', (e) => { toggleMute(); if (e.detail) e.currentTarget.blur(); });
 document.addEventListener('visibilitychange', () => { if (!sound.ctx) return; if (document.hidden) sound.ctx.suspend(); else sound.ctx.resume(); });
 
-// Picture size, with automatic sharpness: slower computers get slightly fewer pixels, not fewer frames.
-let quality = 1, px = 1, slow = 0, fast = 0;
+// Automatic detail. Slower computers first give up things nobody notices (extra sharpness, glow detail,
+// how often shadows refresh). The picture itself always stays close to the screen's own sharpness.
+// Each step: sharpness, edge samples, glow detail.
+const STEPS = [[1, 4, 1], [0.84, 4, 1], [0.67, 4, 0.5], [0.67, 2, 0.5], [0.67, 0, 0.35], [0.57, 0, 0.35]];
+let detail = 1, ceiling = 0, slow = 0, fast = 0, slowMs = 0, lastMs = 0, useless = 0, frameNo = 0;
 function resize() {
-  const w = innerWidth, h = innerHeight; px = Math.min(devicePixelRatio || 1, 2) * quality;
-  renderer.setPixelRatio(px); renderer.setSize(w, h, false); composer.setPixelRatio(px); composer.setSize(w, h);
-  bloom.resolution.set(w * px / 2, h * px / 2); camera.aspect = w / h; camera.updateProjectionMatrix();
+  const w = innerWidth, h = innerHeight, [sharp, samples, glow] = STEPS[detail], px = clamp(devicePixelRatio || 1, 1.5, 2) * sharp;
+  for (const t of [composer.renderTarget1, composer.renderTarget2]) if (t.samples !== samples) { t.samples = samples; t.dispose(); }
+  renderer.setPixelRatio(px); renderer.setSize(w, h, false); composer.setPixelRatio(px); composer.setSize(w, h); bloom.setSize(w * px * glow, h * px * glow);
+  renderer.shadowMap.autoUpdate = detail < 4; camera.aspect = w / h; camera.updateProjectionMatrix();
 }
 addEventListener('resize', resize); resize();
-function tuneQuality(ms) {
-  if (ms > 21) { slow++; fast = 0; } else { slow = Math.max(0, slow - 0.5); fast++; }
-  if (slow > 40 && quality > 0.5) { quality = Math.max(0.5, quality - 0.15); slow = 0; resize(); }
-  else if (fast > 1500 && quality < 1) { quality = Math.min(1, quality + 0.1); fast = 0; resize(); }
+function tuneDetail(ms) {
+  if (ms > 21) { slow++; slowMs += ms; fast = 0; } else { slow = Math.max(0, slow - 0.5); fast++; if (!slow) slowMs = 0; }
+  if (slow > 40 && detail < STEPS.length - 1 && useless < 2) {
+    // If giving up detail does not help, the screen itself is slow: go back to the good picture and stay there.
+    const avg = slowMs / slow; useless = lastMs && avg > lastMs * 0.94 ? useless + 1 : 0; lastMs = avg; slow = slowMs = 0;
+    detail = useless === 2 ? Math.max(1, detail - 2) : detail + 1; ceiling = useless === 2 ? detail : Math.min(detail, ceiling + 1); resize();
+  } else if (fast > 500 && detail > ceiling) { detail--; fast = 0; lastMs = 0; resize(); }
 }
 
 const shade = new THREE.Color(), sunny = new THREE.Color(), v3 = new THREE.Vector3(), look = new THREE.Vector3();
@@ -152,13 +160,15 @@ function moveCamera(dt) {
   const sx = Math.sin(time * 71) * shake * 0.35, sy = Math.cos(time * 57) * shake * 0.35;
   camera.position.set(cam.x - lerp(-0.7, 0.7, cam.zoom) + sx, cam.y + lerp(2.6, 4.5, cam.zoom) + sy, z);
   look.set(cam.x + sx, cam.y + lerp(lerp(1.72, 2.5, portrait) - cam.shop * portrait * 3.7, lerp(2.15, 1.2, portrait), cam.zoom) + sy, 0); camera.lookAt(look);
+  const { near: n, far: f } = camera; sky.u.uBeamZ.value = (f + n) / (f - n) - 2 * f * n / ((f - n) * (z + 1.7));
   scene.fog.near += z - 18.5; scene.fog.far += z - 18.5;
 }
 
 let last = performance.now(), clockT = 0, splashT = 0;
 function frame(now) {
   requestAnimationFrame(frame);
-  const raw = (now - last) / 1000; last = now; if (raw < 0.2) tuneQuality(raw * 1000);
+  const raw = (now - last) / 1000; last = now; if (raw < 0.2) tuneDetail(raw * 1000);
+  if (detail > 3 && ++frameNo % 2) renderer.shadowMap.needsUpdate = true;
   tick(Math.min(raw, 1 / 20)); composer.render();
 }
 function tick(real) {
@@ -221,5 +231,5 @@ function tick(real) {
 function moveCameraAfterSky(real) { sky.update(real, time, camera, player.alive ? player : { x: player.x, y: cam.y }, renderer.domElement.height * 1.55); moveCamera(real); }
 
 ui.muted(sound.muted); newRun(false); cam.x = player.x - (innerWidth > innerHeight ? 2.15 : 0);
-if (location.hash === '#debug') window.cheeseRoller = { get player() { return player; }, get level() { return level; }, get state() { return state; }, get quality() { return quality; }, set quality(q) { quality = q; resize(); }, get time() { return runTime; }, shop, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
+if (location.hash === '#debug') window.cheeseRoller = { get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, tuneDetail, hero, get time() { return runTime; }, shop, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
 requestAnimationFrame(frame);

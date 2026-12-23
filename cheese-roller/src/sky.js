@@ -36,7 +36,7 @@ export class Sky {
 
     this.u = {
       uSun: { value: new THREE.Vector2(0.4, 0.8) }, uMoon: { value: new THREE.Vector2(0.68, 0.76) }, uAspect: { value: 1.7 }, uTime: { value: 0 }, uSunVis: { value: 1 }, uMoonVis: { value: 0 },
-      uStars: { value: 0 }, uFlash: { value: 0 }, uGold: { value: 0 }, uPhase: { value: ((Date.now() / 86400000 - 10962.76) / 29.530589) % 1 },
+      uStars: { value: 0 }, uFlash: { value: 0 }, uGold: { value: 0 }, uBeamZ: { value: 1 }, uPhase: { value: ((Date.now() / 86400000 - 10962.76) / 29.530589) % 1 },
       uTop: { value: this.pal.top }, uMid: { value: this.pal.mid }, uLow: { value: this.pal.low }, uSunCol: { value: this.pal.sun }, uHaze: { value: this.pal.haze },
     };
     this.background(); this.overlay(); this.hills(); this.clouds(); this.mist(); this.rain(); this.fireflies(); this.bolt(); this.streak();
@@ -102,9 +102,10 @@ export class Sky {
       }`).renderOrder = -100;
   }
 
-  // Soft sunbeams laid over the whole picture.
+  // Soft sunbeams behind the boardwalk, so the mouse stays crisp in front of them.
   overlay() {
-    this.beams = this.screenQuad(`void main(){ vec2 d = (vUv - uSun) * vec2(uAspect, 1.); float g = rays(d) * .15 + exp(-length(d) * 3.) * .06; gl_FragColor = vec4(uSunCol * g * uSunVis, 1.); }`, { blending: THREE.AdditiveBlending, transparent: true });
+    this.beams = this.screenQuad(`void main(){ vec2 d = (vUv - uSun) * vec2(uAspect, 1.); float g = rays(d) * .15 + exp(-length(d) * 3.) * .06; gl_FragColor = vec4(uSunCol * g * uSunVis, 1.); }`, { blending: THREE.AdditiveBlending, transparent: true, depthTest: true,
+      vertexShader: 'uniform float uBeamZ; varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, uBeamZ, 1.); }' });
     this.beams.renderOrder = 100;
   }
 

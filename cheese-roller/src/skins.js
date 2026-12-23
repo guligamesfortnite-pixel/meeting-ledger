@@ -1,4 +1,4 @@
-// Everything the item shop sells: cheeses with smell trails, and knitted sweaters.
+// The cheeses in the item shop, each with a trail that shows how it smells. (Sweaters are in sweaters.js.)
 import * as THREE from 'three';
 import { R } from './logic.js';
 
@@ -26,9 +26,26 @@ export const CHEESES = [
     trail: { ribbons: [{ c: [0.12, 0.5, 1.3], w: 0.14, amp: 0.42, a: 0.8, glow: 0.8 }, { c: [0.1, 1.2, 1.0], w: 0.08, amp: 0.5, a: 0.9, glow: 0.9 }, { c: [0.5, 0.36, 1.3], w: 0.06, amp: 0.34, a: 0.9, glow: 0.9 }], bits: [{ cell: 'star', rate: 24, size: 0.34, c: [0.5, 1.3, 1.9], glow: 1, up: 0.9, spin: 3 }, { cell: 'curl', rate: 4, size: 0.62, c: [0.24, 0.72, 1.1], a: 0.8, up: 1.2 }] } },
   { id: 'limburger', name: 'Limburger', price: 350, smell: 'Old gym socks. The flies love it.', crumb: [0.9, 0.55, 0.2], rim: '#c4631c', rough: 0.2, face: limburger,
     trail: { ribbons: [{ c: [0.52, 0.86, 0.1], w: 0.2, amp: 0.46, a: 0.6, glow: 0.2 }, { c: [0.78, 0.95, 0.2], w: 0.1, amp: 0.55, a: 0.75, glow: 0.3 }], bits: [{ cell: 'puff', rate: 20, size: 0.8, c: [0.55, 0.8, 0.14], a: 0.42, up: 1.1, grow: 1.9, life: 1.2 }, { cell: 'sock', rate: 3.2, size: 0.62, g: 5, up: 3 }, { cell: 'curl', rate: 5, size: 0.62, c: [0.38, 0.66, 0.08], a: 0.9, up: 1.6 }, { cell: 'fly', rate: 5, size: 0.24, up: 1, wiggle: 9 }] } },
+  { id: 'feta', name: 'Feta', price: 80, smell: 'Salty sea air by the beach.', crumb: [1, 1, 1], rim: '#dfe3de', tint: '#e2e2da', rough: 0.55, face: feta,
+    trail: { ribbons: [{ c: [0.2, 0.68, 0.95], w: 0.16, amp: 0.42, a: 0.85, glow: 0.15 }, { c: [0.75, 0.96, 1], w: 0.07, amp: 0.5, a: 0.95, glow: 0.3 }], bits: [{ cell: 'bubble', rate: 13, size: 0.36, up: 1.3, wiggle: 2 }, { cell: 'shell', rate: 4.5, size: 0.46, g: 5, up: 2.6 }, { cell: 'drop', rate: 6, size: 0.22, c: [0.6, 0.9, 1.1], g: 8, up: 2.6 }] } },
+  { id: 'parmesan', name: 'Parmesan', price: 120, smell: 'Ripe pineapple and toasted nuts.', crumb: [1, 0.85, 0.5], rim: '#c98f3c', rough: 0.4, face: parmesan,
+    trail: { ribbons: [{ c: [1, 0.8, 0.1], w: 0.13, amp: 0.3, a: 0.9, glow: 0.2 }, { c: [0.5, 0.85, 0.25], w: 0.06, amp: 0.38, a: 0.85, glow: 0.15 }], bits: [{ cell: 'pineapple', rate: 5.5, size: 0.56, g: 5, up: 2.8 }, { cell: 'nut', rate: 4, size: 0.3, g: 5, up: 2.2 }, { cell: 'star', rate: 8, size: 0.22, c: [1.4, 1, 0.3], glow: 1, up: 0.8 }] } },
+  { id: 'pesto', name: 'Pesto gouda', price: 160, smell: 'Fresh basil and a lot of garlic.', crumb: [0.5, 0.8, 0.3], rim: '#2e6b34', rough: 0.25, face: pesto,
+    trail: { ribbons: [{ c: [0.2, 0.62, 0.16], w: 0.16, amp: 0.34, a: 0.85, glow: 0.05 }, { c: [0.72, 0.92, 0.3], w: 0.07, amp: 0.42, a: 0.9, glow: 0.2 }], bits: [{ cell: 'leaf', rate: 11, size: 0.44, g: 1.4, up: 1.5, spin: 5 }, { cell: 'garlic', rate: 5, size: 0.46, g: 5, up: 2.6 }] } },
+  { id: 'lavender', name: 'Lavender goat', price: 200, smell: 'A purple field in summer.', crumb: [0.75, 0.6, 1], rim: '#9a86c4', tint: '#e6e0e6', rough: 0.7, face: lavender,
+    trail: { ribbons: [{ c: [0.52, 0.32, 0.95], w: 0.15, amp: 0.34, a: 0.8, glow: 0.25 }, { c: [0.95, 0.72, 1], w: 0.07, amp: 0.44, a: 0.9, glow: 0.35 }], bits: [{ cell: 'lavender', rate: 6.5, size: 0.62, g: 2.4, up: 2, spin: 2 }, { cell: 'petal', rate: 16, size: 0.24, c: [0.85, 0.62, 1.1], g: 0.8, up: 1, spin: 5, wiggle: 2 }] } },
+  { id: 'pepperjack', name: 'Pepper jack', price: 240, smell: 'Hot chili that tickles your nose.', crumb: [1, 0.4, 0.15], rim: '#d8452a', tint: '#ece4d4', rough: 0.3, face: pepperjack,
+    trail: { ribbons: [{ c: [1.2, 0.2, 0.05], w: 0.15, amp: 0.36, a: 0.9, glow: 0.7 }, { c: [1.4, 0.75, 0.1], w: 0.08, amp: 0.46, a: 0.95, glow: 0.8 }], bits: [{ cell: 'flame', rate: 15, size: 0.5, glow: 0.4, up: 1.9, life: 0.8, spin: 0.2 }, { cell: 'chili', rate: 5.5, size: 0.54, g: 5, up: 2.8 }, { cell: 'dot', rate: 12, size: 0.14, c: [2, 0.7, 0.15], glow: 1, up: 2, wiggle: 3 }] } },
+  { id: 'munster', name: 'Munster', price: 260, smell: 'A farmyard, straight after the cows.', crumb: [1, 0.6, 0.25], rim: '#d8702a', rough: 0.35, face: munster,
+    trail: { ribbons: [{ c: [0.86, 0.66, 0.24], w: 0.17, amp: 0.36, a: 0.75, glow: 0.05 }, { c: [0.56, 0.62, 0.2], w: 0.09, amp: 0.46, a: 0.8, glow: 0.1 }], bits: [{ cell: 'straw', rate: 13, size: 0.5, g: 2.6, up: 1.9, spin: 7 }, { cell: 'daisy', rate: 5, size: 0.42, g: 2.6, up: 2.2 }, { cell: 'puff', rate: 9, size: 0.65, c: [0.72, 0.62, 0.34], a: 0.4, up: 0.8, grow: 1.6 }, { cell: 'fly', rate: 3, size: 0.24, up: 1, wiggle: 9 }] } },
+  { id: 'truffle', name: 'Truffle pecorino', price: 320, smell: 'Deep forest and buried treasure.', crumb: [0.55, 0.42, 0.3], rim: '#2b2422', rough: 0.45, face: truffle,
+    trail: { ribbons: [{ c: [0.24, 0.16, 0.13], w: 0.17, amp: 0.3, a: 0.75, glow: 0 }, { c: [1.3, 0.92, 0.35], w: 0.06, amp: 0.4, a: 0.95, glow: 0.7 }], bits: [{ cell: 'truffle', rate: 6, size: 0.44, g: 5, up: 2.6 }, { cell: 'star', rate: 18, size: 0.28, c: [1.7, 1.15, 0.35], glow: 1, up: 0.9, spin: 3 }, { cell: 'puff', rate: 7, size: 0.7, c: [0.36, 0.28, 0.22], a: 0.4, up: 0.6, grow: 1.6 }] } },
+  { id: 'bishop', name: 'Stinking Bishop', price: 400, smell: 'Boozy pears and wet towels. A true legend.', crumb: [0.95, 0.65, 0.3], rim: '#b5652c', rough: 0.2, face: bishop,
+    trail: { ribbons: [{ c: [0.62, 0.8, 0.12], w: 0.21, amp: 0.44, a: 0.7, glow: 0.15 }, { c: [0.72, 0.3, 0.75], w: 0.13, amp: 0.54, a: 0.75, glow: 0.2 }, { c: [1, 0.86, 0.3], w: 0.06, amp: 0.6, a: 0.9, glow: 0.4 }], bits: [{ cell: 'pear', rate: 5.5, size: 0.56, g: 5, up: 2.9 }, { cell: 'puff', rate: 17, size: 0.85, c: [0.66, 0.42, 0.7], a: 0.4, up: 1.1, grow: 1.9 }, { cell: 'curl', rate: 6, size: 0.62, c: [0.6, 0.75, 0.1], a: 0.9, up: 1.6 }, { cell: 'bubble', rate: 7, size: 0.28, c: [1, 0.95, 0.6], up: 1.4, wiggle: 2 }] } },
 ];
+CHEESES.sort((a, b) => a.price - b.price);
 
-function base(col) { const [c, g] = make(512, 512); g.fillStyle = col; g.fillRect(0, 0, 512, 512); return [c, g]; }
+function base(col) { const [c, g] = make(1024, 1024); g.scale(2, 2); g.fillStyle = col; g.fillRect(0, 0, 512, 512); return [c, g]; }
 function ring(g, r0, r1, col) { const k = g.createRadialGradient(256, 256, r0, 256, 256, r1); k.addColorStop(0, col.replace(/[\d.]+\)$/, '0)')); k.addColorStop(1, col); g.fillStyle = k; g.fillRect(0, 0, 512, 512); }
 function blots(g, n, r0, r1, cols) { for (let i = 0; i < n; i++) { g.fillStyle = cols[i % cols.length]; g.beginPath(); g.ellipse(rand(0, 512), rand(0, 512), rand(r0, r1), rand(r0, r1), rand(0, 3), 0, 7); g.fill(); } }
 
@@ -69,96 +86,58 @@ function limburger() {
   for (let i = 0; i < 16; i++) { g.fillStyle = 'rgba(126,140,44,.5)'; g.beginPath(); g.arc(rand(60, 452), rand(60, 452), rand(6, 17), 0, 7); g.fill(); } return c;
 }
 
+function feta() {
+  const [c, g] = base('#fffefa'); blots(g, 90, 10, 46, ['rgba(255,255,255,.6)', 'rgba(170,200,205,.13)']);
+  for (let i = 0; i < 85; i++) { const x = rand(20, 492), y = rand(20, 492), s = rand(3, 13), a = rand(0, 3); g.fillStyle = 'rgba(150,176,178,.55)'; g.beginPath(); g.ellipse(x, y, s, s * 0.6, a, 0, 7); g.fill(); g.fillStyle = 'rgba(214,226,224,.9)'; g.beginPath(); g.ellipse(x + 1, y + 2, s * 0.8, s * 0.42, a, 0, 7); g.fill(); }
+  g.strokeStyle = 'rgba(150,176,178,.5)'; g.lineWidth = 3; g.lineCap = 'round'; for (let i = 0; i < 9; i++) { let x = rand(60, 440), y = rand(60, 440), a = rand(0, 6); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { a += rand(-0.6, 0.6); x += Math.cos(a) * 17; y += Math.sin(a) * 17; g.lineTo(x, y); } g.stroke(); }
+  ring(g, 215, 262, 'rgba(160,190,196,.45)'); return c;
+}
+function parmesan() {
+  const [c, g] = base('#f8dc97'); blots(g, 150, 8, 40, ['rgba(255,244,200,.3)', 'rgba(222,170,80,.14)']);
+  for (let i = 0; i < 210; i++) { g.fillStyle = i % 3 ? 'rgba(255,250,228,.85)' : 'rgba(206,150,66,.4)'; g.beginPath(); g.ellipse(rand(20, 492), rand(20, 492), rand(1.5, 5), rand(1, 3), rand(0, 3), 0, 7); g.fill(); }
+  g.lineCap = 'round'; for (let i = 0; i < 12; i++) { let x = rand(70, 440), y = rand(70, 440), a = rand(0, 6); g.strokeStyle = 'rgba(200,142,60,.5)'; g.lineWidth = rand(2, 4.5); g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 5; k++) { a += rand(-0.8, 0.8); x += Math.cos(a) * 19; y += Math.sin(a) * 19; g.lineTo(x, y); } g.stroke(); }
+  ring(g, 205, 262, 'rgba(176,110,34,.8)'); return c;
+}
+function pesto() {
+  const [c, g] = base('#9ec65a'); blots(g, 130, 10, 50, ['rgba(214,236,140,.25)', 'rgba(60,120,40,.13)']);
+  for (let i = 0; i < 260; i++) { g.fillStyle = ['#3f7d31', '#5b9b3a', '#2f6529', '#e8efb4'][i % 4]; g.beginPath(); g.ellipse(rand(12, 500), rand(12, 500), rand(2, 9), rand(1.5, 4), rand(0, 3), 0, 7); g.fill(); }
+  ring(g, 205, 262, 'rgba(36,92,40,.85)'); return c;
+}
+function lavender() {
+  const [c, g] = base('#fbf6fb'); blots(g, 110, 10, 44, ['rgba(255,255,255,.5)', 'rgba(170,140,214,.15)']); ring(g, 150, 262, 'rgba(142,112,196,.7)');
+  for (let i = 0; i < 9; i++) { const a = i / 9 * 6.283, r = 118; g.save(); g.translate(256 + Math.cos(a) * r, 256 + Math.sin(a) * r); g.rotate(a + Math.PI / 2); g.strokeStyle = '#6c9a5a'; g.lineWidth = 5; g.lineCap = 'round'; g.beginPath(); g.moveTo(0, 62); g.quadraticCurveTo(5, 25, 0, -8); g.stroke(); for (let k = 0; k < 6; k++) for (const s of [-1, 1]) { g.fillStyle = k % 2 ? '#8a63c9' : '#a481dd'; g.beginPath(); g.ellipse(s * (9 - k * 0.9), 6 - k * 13, 9 - k * 0.6, 6.5, s * -0.6, 0, 7); g.fill(); } g.restore(); }
+  return c;
+}
+function pepperjack() {
+  const [c, g] = base('#fff3da'); blots(g, 100, 10, 46, ['rgba(255,255,255,.4)', 'rgba(250,206,130,.2)']); ring(g, 205, 262, 'rgba(216,74,34,.7)');
+  for (let i = 0; i < 80; i++) { const a = i * 2.4, r = Math.sqrt(i / 80) * 222; g.save(); g.translate(256 + Math.cos(a) * r, 256 + Math.sin(a) * r); g.rotate(rand(0, 6)); const [d, l] = [['#c8261c', '#f0604a'], ['#3f8b34', '#7cc05a'], ['#e2661c', '#ffa04a']][i % 3], w = rand(7, 14), h = rand(4, 7); g.fillStyle = d; g.beginPath(); g.roundRect(-w, -h, w * 2, h * 2, h); g.fill(); g.fillStyle = l; g.beginPath(); g.roundRect(-w * 0.7, -h * 0.7, w * 1.1, h * 0.6, 2); g.fill(); g.restore(); } return c;
+}
+function munster() {
+  const [c, g] = base('#ffe9b8'); blots(g, 110, 10, 50, ['rgba(255,250,224,.4)', 'rgba(246,190,96,.16)']); ring(g, 165, 262, 'rgba(226,106,28,.95)');
+  for (let i = 0; i < 42; i++) { const a = rand(0, 6.28), r = Math.sqrt(Math.random()) * 190, s = rand(4, 12); g.fillStyle = '#e0a650'; g.beginPath(); g.ellipse(256 + Math.cos(a) * r, 256 + Math.sin(a) * r, s, s * 0.6, a, 0, 7); g.fill(); g.fillStyle = '#f4c67a'; g.beginPath(); g.ellipse(257 + Math.cos(a) * r, 258 + Math.sin(a) * r, s * 0.75, s * 0.38, a, 0, 7); g.fill(); } return c;
+}
+function truffle() {
+  const [c, g] = base('#f4e3bd'); blots(g, 110, 10, 46, ['rgba(255,248,220,.4)', 'rgba(196,150,84,.15)']); ring(g, 200, 262, 'rgba(44,34,30,.9)');
+  for (let i = 0; i < 64; i++) { const a = i * 2.4, r = Math.sqrt(i / 64) * 214, x = 256 + Math.cos(a) * r + rand(-8, 8), y = 256 + Math.sin(a) * r + rand(-8, 8), s = rand(5, 19); g.save(); g.translate(x, y); g.rotate(a); g.fillStyle = '#3a2b25'; g.beginPath(); g.ellipse(0, 0, s, s * 0.72, 0, 0, 7); g.fill(); if (s > 10) { g.strokeStyle = 'rgba(214,190,156,.75)'; g.lineWidth = 1.6; g.beginPath(); g.moveTo(-s * 0.6, 0); g.quadraticCurveTo(0, -s * 0.5, s * 0.6, s * 0.1); g.moveTo(-s * 0.3, s * 0.35); g.quadraticCurveTo(0, 0, s * 0.3, s * 0.4); g.stroke(); } g.restore(); } return c;
+}
+function bishop() {
+  const [c, g] = base('#ffe2a0'); blots(g, 140, 8, 48, ['rgba(255,246,206,.4)', 'rgba(224,144,60,.16)']); ring(g, 120, 262, 'rgba(176,84,30,.9)');
+  g.strokeStyle = 'rgba(150,70,28,.42)'; g.lineCap = 'round'; for (let i = 0; i < 26; i++) { const r = rand(120, 240), a = rand(0, 6); g.lineWidth = rand(3, 7); g.beginPath(); g.arc(256, 256, r, a, a + rand(0.4, 1.2)); g.stroke(); }
+  for (let i = 0; i < 24; i++) { g.fillStyle = i % 2 ? 'rgba(150,110,170,.4)' : 'rgba(160,170,70,.45)'; g.beginPath(); g.arc(rand(50, 462), rand(50, 462), rand(5, 16), 0, 7); g.fill(); } return c;
+}
+
 // A wheel without big holes: painted faces, coloured rind and rounded edges.
 export function plainWheel(skin, mats) {
   const g = new THREE.Group(), W = 1.15, bevel = 0.1, shape = new THREE.Shape(); shape.absarc(0, 0, R - bevel, 0, Math.PI * 2, false);
-  const geo = new THREE.ExtrudeGeometry(shape, { depth: W - bevel * 2, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 6, curveSegments: 72 }); geo.translate(0, 0, -(W - bevel * 2) / 2);
+  const geo = new THREE.ExtrudeGeometry(shape, { depth: W - bevel * 2, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 8, curveSegments: 160 }); geo.translate(0, 0, -(W - bevel * 2) / 2);
   const map = texture(skin.face()); map.repeat.set(0.5 / R, 0.5 / R); map.offset.set(0.5, 0.5);
   const P = THREE.MeshPhysicalMaterial, coat = 1 - skin.rough;
   const face = new P({ map, color: skin.tint ?? '#ffffff', bumpMap: map, bumpScale: 1.2, roughness: 0.25 + skin.rough * 0.6, clearcoat: coat * 0.8, clearcoatRoughness: 0.2, emissive: '#ffffff', emissiveMap: map, emissiveIntensity: 0.05 });
   const rim = new P({ color: skin.rim, roughness: skin.rough, clearcoat: coat, clearcoatRoughness: 0.15 });
   const body = new THREE.Mesh(geo, [face, rim]); body.castShadow = body.receiveShadow = true; g.add(body);
-  if (skin.weave) for (let i = -2; i <= 2; i++) { const b = new THREE.Mesh(new THREE.TorusGeometry(R - 0.006, 0.03, 8, 60), rim); b.position.z = i * 0.19; b.castShadow = true; g.add(b); }
+  if (skin.weave) for (let i = -2; i <= 2; i++) { const b = new THREE.Mesh(new THREE.TorusGeometry(R - 0.006, 0.03, 12, 120), rim); b.position.z = i * 0.19; b.castShadow = true; g.add(b); }
   // Something on the rim that shows it is rolling.
   if (!skin.weave) for (let i = 0; i < 3; i++) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.02, W * 0.72), mats.label); const a = i * 2.094; b.position.set(Math.cos(a) * R, Math.sin(a) * R, 0); b.rotation.z = a + Math.PI / 2; g.add(b); }
   g.userData.mats = [face];
   return g;
-}
-
-/* ---------- Sweaters ----------
-   Each one is knitted from a chart, stitch by stitch, 72 stitches around and 18 rows down. */
-export const SWEATERS = [
-  { id: 'scarf', name: 'Red scarf', price: 0, note: 'The classic. Flaps nicely in the wind.' },
-  { id: 'stripes', name: 'Cozy stripes', price: 40, note: 'Soft, simple and warm.', main: '#3f8f9b', trim: '#fff1d6', chart: (p) => { for (let y = 0; y < 18; y++) if (y % 6 > 2) p.row(y, '#fff1d6'); for (let y = 2; y < 18; y += 6) p.row(y, '#e8a23c'); } },
-  { id: 'cheesy', name: 'Cheese lover', price: 70, note: 'Tells everyone what you care about.', main: '#7b4a9c', trim: '#ffc83a', chart: (p) => { p.row(1, '#ffc83a'); p.row(16, '#ffc83a'); p.repeat(WEDGE, 5, 6, { x: '#ffc83a', o: '#b9780f' }); } },
-  { id: 'snowflake', name: 'Snowflake', price: 90, note: 'Every flake is a little different. Almost.', main: '#2563a8', trim: '#f4f9ff', chart: (p) => { p.band(1, '#f4f9ff'); p.band(16, '#f4f9ff'); p.repeat(FLAKE, 6, 5, { x: '#f4f9ff' }); } },
-  { id: 'tree', name: 'Christmas tree', price: 120, note: 'Decorated, with a star on top.', main: '#c62f35', trim: '#fff4e0', chart: (p) => { p.band(16, '#fff4e0'); p.row(1, '#fff4e0'); p.repeat(TREE, 6, 4, { x: '#1f7a43', s: '#ffd84a', r: '#ff9fae', b: '#8fd8ff', t: '#7a4a24' }); } },
-  { id: 'candycane', name: 'Candy cane', price: 150, note: 'Peppermint swirls from top to bottom.', main: '#fff7f0', trim: '#d8232f', chart: (p) => { p.each((x, y) => ((x + y * 1) % 9 < 4 ? '#d8232f' : (x + y) % 9 === 6 ? '#3aa35c' : null)); } },
-  { id: 'gingerbread', name: 'Gingerbread', price: 180, note: 'Please do not eat the sweater.', main: '#24643f', trim: '#fff1dc', chart: (p) => { p.band(1, '#fff1dc'); p.band(16, '#e2433f'); p.repeat(GINGER, 5, 4, { x: '#c57a3a', w: '#fff6ea', r: '#e2433f' }); } },
-  { id: 'reindeer', name: 'Reindeer', price: 230, note: 'Comes with antlers. The nose glows.', main: '#7a2331', trim: '#f7e8d0', extra: 'antlers', chart: (p) => { p.band(1, '#f7e8d0'); p.band(16, '#f7e8d0'); p.repeat(DEER, 4, 4, { x: '#d9a066', o: '#2b1710', r: '#ff3b30', a: '#f7e8d0' }); } },
-  { id: 'lights', name: 'Twinkle lights', price: 280, note: 'Real blinking lights. Best at night.', main: '#1e2f57', trim: '#e9eefc', extra: 'lights', chart: (p) => { p.each((x, y) => ((x * 7 + y * 13) % 37 === 0 ? '#8ea4d8' : null)); for (let x = 0; x < 72; x++) for (const b of [4, 11]) p.set(x, Math.round(b + Math.sin(x / 72 * 6.283 * 6) * 1.4), '#2f8a50'); } },
-  { id: 'santa', name: 'Santa suit', price: 350, note: 'Fluffy trim, big belt and the hat.', main: '#d3202b', trim: '#ffffff', extra: 'santa', chart: (p) => { for (let y = 0; y < 18; y++) for (let x = 34; x < 38; x++) p.set(x, y, '#ffffff'); } },
-];
-
-const WEDGE = ['.......xx', '.....xxxx', '...xxxxxx', '.xxxxxxxx', 'xxxoxxxxx', 'xxxxxxoxx', 'xxxxxxxxx'];
-const FLAKE = ['....x....', '.x..x..x.', '..x.x.x..', '...xxx...', 'xxxxxxxxx', '...xxx...', '..x.x.x..', '.x..x..x.', '....x....'];
-const TREE = ['....s....', '...xxx...', '...xxx...', '..xrxxx..', '..xxxxx..', '.xxxxbxx.', '...xxx...', '..xbxxx..', '.xxxxxrx.', 'xxrxxxxxx', '....t....'];
-const GINGER = ['...xxx...', '..xwxwx..', '..xxxxx..', '...xrx...', '.xxxxxxx.', 'xxxxrxxxx', '...xxx...', '...xrx...', '..xxxxx..', '..xx.xx..', '.www.www.'];
-const DEER = ['a.a.....a.a', 'aaa.....aaa', '.aa.....aa.', '..a.xxx.a..', '.xxxxxxxxx.', '..xoxxxox..', '...xxxxx...', '...xxxxx...', '...xrrrx...', '....rrr....', '.....r.....'];
-
-function knit(main, chart) {
-  const W = 72, H = 18, S = 16, grid = Array.from({ length: H }, () => Array(W).fill(main));
-  const p = {
-    set: (x, y, c) => { if (grid[y] && c) grid[y][((x % W) + W) % W] = c; }, row: (y, c) => { for (let x = 0; x < W; x++) p.set(x, y, c); },
-    band: (y, c) => { for (let x = 0; x < W; x++) { p.set(x, y, c); if (x % 4 < 1) { p.set(x, y - 1, c); p.set(x, y + 1, c); } } },
-    each: (f) => { for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) p.set(x, y, f(x, y)); },
-    // One motif sits where the player sees it best; the rest are spread evenly around.
-    repeat: (art, n, top, key) => { const w = art[0].length; for (let k = 0; k < n; k++) { const x0 = Math.round(33 + k * W / n - w / 2); art.forEach((r, y) => [...r].forEach((ch, x) => p.set(x0 + x, top + y, key[ch]))); } },
-  };
-  chart?.(p);
-  const [c, g] = make(W * S, H * S), [b, bg] = make(W * S, H * S); bg.fillStyle = '#333'; bg.fillRect(0, 0, W * S, H * S);
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-    const X = x * S, Y = y * S; g.fillStyle = grid[y][x]; g.fillRect(X, Y, S, S); g.fillStyle = 'rgba(0,0,0,.2)'; g.fillRect(X, Y, S, S);
-    for (const s of [-1, 1]) for (const [ctx, col] of [[g, grid[y][x]], [bg, '#ddd']]) { ctx.save(); ctx.translate(X + S / 2 + s * S * 0.24, Y + S / 2); ctx.rotate(s * -0.42); ctx.fillStyle = col; ctx.beginPath(); ctx.ellipse(0, 0, S * 0.23, S * 0.62, 0, 0, 7); ctx.fill(); ctx.restore(); }
-  }
-  return [texture(c, true), Object.assign(new THREE.CanvasTexture(b), { wrapS: THREE.RepeatWrapping, wrapT: THREE.RepeatWrapping })];
-}
-
-// Builds the wearable parts. body, arms and head are the mouse's own groups.
-export function buildSweater(item) {
-  const P = THREE.MeshPhysicalMaterial, wool = (o) => new P({ roughness: 0.95, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffffff'), ...o });
-  const [map, bump] = knit(item.main, item.chart), [plain, plainBump] = knit(item.main); for (const t of [plain, plainBump]) t.repeat.set(0.3, 0.5);
-  const main = wool({ map, bumpMap: bump, bumpScale: 2.2 }), sleeve = wool({ map: plain, bumpMap: plainBump, bumpScale: 2 }), trim = wool({ color: item.trim }), fluffy = item.extra === 'santa';
-  const body = new THREE.Group(), head = new THREE.Group(), arms = [0, 1].map(() => new THREE.Group()), blink = [];
-  const mesh = (parent, geo, mat, p, s, r) => { const o = new THREE.Mesh(geo, mat); o.position.set(...p); if (s) o.scale.set(...s); if (r) o.rotation.set(...r); o.castShadow = o.receiveShadow = true; parent.add(o); return o; };
-  const ball = new THREE.SphereGeometry(1, 20, 14);
-  const at = (th, ph, k = 1) => [0.015 - Math.cos(ph) * Math.sin(th) * 0.365 * k, 0.44 + Math.cos(th) * 0.392 * k, Math.sin(ph) * Math.sin(th) * 0.338 * k];
-  mesh(body, new THREE.SphereGeometry(1, 48, 24, 0, Math.PI * 2, Math.PI * 0.2, Math.PI * 0.46), main, [0.015, 0.44, 0], [0.365, 0.392, 0.338]);
-  // Hem, collar and cuffs.
-  const loop = (y, r, tube, mat) => { const o = mesh(body, new THREE.TorusGeometry(1, tube, 12, 44), mat, [0.015, y, 0], [r, r * 0.926, 1], [Math.PI / 2, 0, 0]); return o; };
-  loop(0.255, 0.318, fluffy ? 0.17 : 0.1, trim).scale.z = 0.3;
-  const collar = mesh(body, new THREE.TorusGeometry(0.215, fluffy ? 0.08 : 0.062, 12, 30), trim, [0.02, 0.715, 0], null, [Math.PI / 2, 0.16, 0]); collar.scale.z = 1.15;
-  for (const a of arms) { mesh(a, new THREE.CapsuleGeometry(0.078, 0.13, 6, 14), sleeve, [0, -0.095, 0]); mesh(a, new THREE.TorusGeometry(0.066, fluffy ? 0.036 : 0.024, 10, 20), trim, [0, -0.19, 0], null, [Math.PI / 2, 0, 0]); }
-
-  if (item.extra === 'santa') {
-    const black = new P({ color: '#1d1512', roughness: 0.3, clearcoat: 0.7 }), gold = new THREE.MeshStandardMaterial({ color: '#ffcc4d', metalness: 0.85, roughness: 0.25 });
-    loop(0.4, 0.366, 0.06, black).scale.z = 1; mesh(body, new THREE.TorusGeometry(0.06, 0.017, 8, 4), gold, [0.39, 0.4, 0], null, [Math.PI / 4, Math.PI / 2, 0]);
-    const red = wool({ color: item.main }), hat = new THREE.Group(); hat.position.set(-0.02, 0.33, 0); hat.rotation.set(0, 0, 0.16); head.add(hat);
-    mesh(hat, new THREE.TorusGeometry(0.2, 0.062, 12, 30), trim, [0, 0, 0], null, [Math.PI / 2, 0, 0]);
-    for (let i = 0; i < 9; i++) { const f = i / 8, r = 0.2 * (1 - f * 0.78); mesh(hat, ball, red, [-f * f * 0.34, 0.03 + Math.sin(f * 2.2) * 0.29, f * f * 0.05], [r, r * 0.85, r]); }
-    mesh(hat, ball, trim, [-0.4, 0.23, 0.06], [0.08, 0.08, 0.08]);
-  }
-  if (item.extra === 'antlers') {
-    const horn = new THREE.MeshStandardMaterial({ color: '#8a5a33', roughness: 0.8 }), cap = (p, l, r, parent) => mesh(parent, new THREE.CapsuleGeometry(0.026, l, 5, 10), horn, p, null, r);
-    for (const s of [1, -1]) { const h = new THREE.Group(); h.position.set(0.02, 0.35, 0.1 * s); h.rotation.x = 0.3 * s; head.add(h); cap([0, 0.12, 0], 0.26, [0, 0, 0], h); cap([0, 0.19, 0.055 * s], 0.11, [0.85 * s, 0, 0], h); cap([0.02, 0.25, -0.045 * s], 0.1, [-0.7 * s, 0, 0], h); }
-    const nose = new THREE.MeshStandardMaterial({ color: '#ff2b20', emissive: '#ff1a10', emissiveIntensity: 1.6, roughness: 0.3 }); mesh(head, ball, nose, [0.505, -0.045, 0], [0.062, 0.056, 0.068]);
-  }
-  if (item.extra === 'lights') {
-    const cols = ['#ff4236', '#ffc531', '#36d06a', '#4aa8ff', '#ff6fd0'];
-    for (let i = 0; i < 24; i++) {
-      const row = i % 2, x = (i + 0.5) / 24, y = (row ? 11 : 4) + Math.sin(x * 6.283 * 6) * 1.4 + 1.3, m = new THREE.MeshStandardMaterial({ color: cols[i % 5], emissive: cols[i % 5], roughness: 0.3 });
-      mesh(body, ball, m, at(Math.PI * (0.2 + 0.46 * y / 18), x * Math.PI * 2, 1.03), [0.026, 0.034, 0.026]).castShadow = false; blink.push(m);
-    }
-  }
-  return { body, head, arms, update: (t) => blink.forEach((m, i) => { m.emissiveIntensity = Math.sin(t * 4 + i * 2.1) > -0.1 ? 2.4 : 0.15; }) };
 }

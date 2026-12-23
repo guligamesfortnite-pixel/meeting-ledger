@@ -22,9 +22,9 @@ The game opens in your browser (or go to http://localhost:5173).
 Cheese you collect is saved and buys skins, from the start screen or after a run. Tap anything to try it on.
 
 - **Cheeses** leave a trail that shows how they really smell, from hazelnuts (Swiss) to old gym socks (Limburger).
-- **Sweaters** are knitted stitch by stitch, mostly for Christmas.
+- **Sweaters** are mostly for Christmas, and some come with a hat, antlers or lights.
 
-To add or reprice an item, edit the lists in `src/skins.js`.
+To add or reprice an item, edit the lists in `src/skins.js` (cheeses) and `src/sweaters.js`.
 
 ## Notes
 

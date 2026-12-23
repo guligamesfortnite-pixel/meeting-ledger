@@ -2,11 +2,12 @@
 import * as THREE from 'three';
 import { R, lerp } from './logic.js';
 
-const CELLS = ['puff', 'dot', 'nut', 'candy', 'mushroom', 'leaf', 'berry', 'snow', 'star', 'sock', 'fly', 'drop', 'curl'];
+const CELLS = ['puff', 'dot', 'nut', 'candy', 'mushroom', 'leaf', 'berry', 'snow', 'star', 'sock', 'fly', 'drop', 'curl',
+  'bubble', 'shell', 'pineapple', 'garlic', 'lavender', 'petal', 'chili', 'flame', 'straw', 'truffle', 'pear', 'daisy'], GRID = 5;
 const rand = (a, b) => a + Math.random() * (b - a);
 
 function sheet() {
-  const S = 128, c = document.createElement('canvas'); c.width = c.height = S * 4; const g = c.getContext('2d');
+  const S = 128, K = 1.5, c = document.createElement('canvas'); c.width = c.height = S * GRID * K; const g = c.getContext('2d'); g.scale(K, K);
   const blob = (x, y, rx, ry, col, a = 0) => { g.fillStyle = col; g.beginPath(); g.ellipse(x, y, rx, ry, a, 0, 7); g.fill(); };
   const soft = (r, hard) => { const k = g.createRadialGradient(0, 0, 0, 0, 0, r); k.addColorStop(0, '#fff'); k.addColorStop(hard, 'rgba(255,255,255,.55)'); k.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = k; g.fillRect(-64, -64, 128, 128); };
   const path = (d, fill, stroke, w) => { const p = new Path2D(d); if (stroke) { g.strokeStyle = stroke; g.lineWidth = w; g.lineJoin = g.lineCap = 'round'; g.stroke(p); } if (fill) { g.fillStyle = fill; g.fill(p); } };
@@ -22,9 +23,21 @@ function sheet() {
     sock: () => { path('M-14 -50 H20 V8 C20 18 30 20 42 28 C56 40 44 52 24 50 C2 48 -14 38 -14 18 Z', '#f3efe2', '#6f7a4a', 7); path('M-14 -48 H20 V-34 H-14 Z', '#e0584e'); path('M36 24 C56 34 50 52 28 50 C24 40 28 30 36 24 Z', '#e0584e'); path('M-34 -34 C-26 -24 -42 -16 -34 -4 M-46 -14 C-38 -4 -54 4 -46 16', null, '#9cc22c', 6); },
     fly: () => { blob(-18, -16, 26, 12, 'rgba(225,240,255,.85)', 0.6); blob(18, -16, 26, 12, 'rgba(225,240,255,.85)', -0.6); blob(0, 6, 17, 25, '#26262e'); blob(-8, -16, 8, 8, '#b23030'); blob(8, -16, 8, 8, '#b23030'); },
     drop: () => { path('M0 -46 C10 -20 32 0 32 18 C32 56 -32 56 -32 18 C-32 0 -10 -20 0 -46 Z', '#ffffff', '#c9d8e4', 6); blob(-10, 16, 6, 12, 'rgba(190,215,235,.8)'); },
+    bubble: () => { g.lineWidth = 6; g.strokeStyle = '#ffffff'; g.fillStyle = 'rgba(200,238,255,.35)'; g.beginPath(); g.arc(0, 0, 42, 0, 7); g.fill(); g.stroke(); blob(-15, -16, 9, 6, '#ffffff', -0.7); },
+    shell: () => { path('M0 46 C-22 44 -52 10 -44 -14 C-36 -44 36 -44 44 -14 C52 10 22 44 0 46 Z', '#ffc9a8', '#c9744f', 6); path('M0 42 L-28 -26 M0 42 L-10 -34 M0 42 L10 -34 M0 42 L28 -26', null, '#e59a78', 5); },
+    pineapple: () => { path('M0 -14 C-10 -30 -30 -34 -36 -48 C-20 -48 -14 -42 -9 -36 C-12 -50 -6 -58 0 -60 C6 -58 12 -50 9 -36 C14 -42 20 -48 36 -48 C30 -34 10 -30 0 -14 Z', '#4fa844', '#2f6e2a', 5); path('M0 -20 C32 -20 34 8 30 26 C24 54 -24 54 -30 26 C-34 8 -32 -20 0 -20 Z', '#ffc62e', '#b9730f', 6); path('M-26 -4 L20 40 M-6 -16 L30 18 M26 -4 L-20 40 M6 -16 L-30 18', null, '#d98f16', 4); },
+    garlic: () => { path('M0 -50 C4 -26 44 -14 40 18 C36 46 -36 46 -40 18 C-44 -14 -4 -26 0 -50 Z', '#fffaf2', '#b79aa8', 6); path('M0 -30 C-20 -6 -20 20 -10 36 M0 -30 C20 -6 20 20 10 36', null, '#dcc4d0', 5); },
+    lavender: () => { path('M0 56 Q6 20 0 -20', null, '#6c9a5a', 6); for (let k = 0; k < 7; k++) for (const s of [-1, 1]) blob(s * (13 - k * 1.3), 14 - k * 11, 13 - k, 8, k % 2 ? '#8a5fd0' : '#b08cf0', s * -0.6); blob(0, -58 + 4, 6, 8, '#b08cf0'); },
+    petal: () => path('M0 -46 C34 -20 30 30 0 46 C-30 30 -34 -20 0 -46 Z', '#ffffff'),
+    chili: () => { path('M-32 -24 C-34 10 -8 44 46 40 C20 30 8 6 2 -26 Z', '#e8281c', '#8e130d', 6); path('M-34 -26 Q-16 -40 4 -28 M-16 -34 Q-18 -50 -6 -56', null, '#3f8b34', 9); path('M-20 -10 Q-14 12 4 26', null, '#ff9a86', 5); },
+    flame: () => { path('M4 -56 C12 -30 40 -16 36 18 C32 50 -32 50 -36 18 C-38 -2 -22 -10 -18 -30 C-8 -24 -4 -20 -4 -12 C6 -24 6 -42 4 -56 Z', '#ff6a1c'); path('M2 -14 C8 2 22 8 19 24 C15 42 -17 42 -19 24 C-20 10 -4 4 2 -14 Z', '#ffd24a'); },
+    straw: () => path('M-48 22 L46 -24 M-34 -8 L34 30', null, '#f2cc58', 9),
+    truffle: () => { path('M-38 8 C-46 -20 -18 -44 4 -38 C34 -44 50 -12 40 10 C38 38 8 46 -10 40 C-28 42 -40 26 -38 8 Z', '#47342b', '#241915', 6); for (const [x, y] of [[-18, -10], [8, -20], [22, 4], [-6, 14], [-22, 16], [12, 24]]) blob(x, y, 5, 4, '#7a5d4c'); },
+    pear: () => { path('M0 -34 C16 -34 16 -10 28 6 C46 34 24 52 0 50 C-24 52 -46 34 -28 6 C-16 -10 -16 -34 0 -34 Z', '#c6d63c', '#6d7d1a', 6); path('M0 -34 Q2 -48 10 -54', null, '#7a5230', 7); blob(-12, 16, 7, 13, 'rgba(250,255,190,.8)', 0.3); path('M8 -44 Q30 -58 40 -40 Q22 -34 8 -44 Z', '#5aa83c'); },
+    daisy: () => { for (let k = 0; k < 9; k++) { g.save(); g.rotate(k * 0.698); blob(0, -32, 10, 21, '#ffffff'); g.restore(); } blob(0, 0, 16, 16, '#ffc531'); },
     curl: () => path('M-44 40 C-10 44 -6 14 -26 6 C-48 -4 -30 -40 2 -34 C36 -26 26 14 4 6 C-8 0 0 -14 10 -10', null, '#fff', 13),
   };
-  CELLS.forEach((n, i) => { g.save(); g.translate((i % 4 + 0.5) * S, (Math.floor(i / 4) + 0.5) * S); g.beginPath(); g.rect(-62, -62, 124, 124); g.clip(); draw[n](); g.restore(); });
+  CELLS.forEach((n, i) => { g.save(); g.translate((i % GRID + 0.5) * S, (Math.floor(i / GRID) + 0.5) * S); g.beginPath(); g.rect(-62, -62, 124, 124); g.clip(); draw[n](); g.restore(); });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.flipY = false; t.premultiplyAlpha = false; return t;
 }
 
@@ -39,7 +52,7 @@ export class Trail {
     this.points = new THREE.Points(g, new THREE.ShaderMaterial({ ...BLEND, uniforms: this.u,
       vertexShader: 'attribute vec4 tint, info; uniform float px; varying vec4 c; varying vec3 k; void main(){ c = tint; k = info.yzw; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = info.x * px / -mv.z; }',
       fragmentShader: `uniform sampler2D map; uniform vec3 dim; varying vec4 c; varying vec3 k; void main(){ vec2 p = gl_PointCoord - .5; float s = sin(k.y), o = cos(k.y); p = vec2(p.x * o - p.y * s, p.x * s + p.y * o) * 1.25; if (max(abs(p.x), abs(p.y)) > .49) discard;
-        vec4 t = texture2D(map, (vec2(mod(k.x, 4.), floor(k.x / 4.)) + p + .5) / 4.); float a = t.a * c.a; gl_FragColor = vec4(t.rgb * c.rgb * mix(dim, vec3(1.), k.z) * a, a * (1. - k.z)); }` }));
+        vec4 t = texture2D(map, (vec2(mod(k.x, ${GRID}.), floor((k.x + .5) / ${GRID}.)) + p + .5) / ${GRID}.); float a = t.a * c.a; gl_FragColor = vec4(t.rgb * c.rgb * mix(dim, vec3(1.), k.z) * a, a * (1. - k.z)); }` }));
     this.points.frustumCulled = false; this.points.renderOrder = 42; scene.add(this.points);
     this.p = Array.from({ length: N }, () => ({ life: 0 })); this.next = 0;
 

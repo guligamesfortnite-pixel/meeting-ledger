@@ -1,5 +1,6 @@
 // The item shop: the cheese you collect buys new cheeses and sweaters.
-import { CHEESES, SWEATERS } from './skins.js';
+import { CHEESES } from './skins.js';
+import { SWEATERS } from './sweaters.js';
 
 const $ = (id) => document.getElementById(id);
 export const WEDGE = '<svg viewBox="0 0 24 24" class="wedge" aria-hidden="true"><path d="M2 15 L19 5 Q22 9 22 15 Z" fill="#ffd45a"/><path d="M2 15 H22 V20 Q22 21 21 21 H3 Q2 21 2 20 Z" fill="#ffb52e"/><circle cx="9" cy="18" r="1.6" fill="#d98a12"/><circle cx="16" cy="17.6" r="1.2" fill="#d98a12"/></svg>';
