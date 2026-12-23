@@ -1,4 +1,6 @@
 // Score, weather corner, charge bar, buttons and the hand-drawn logo.
+import { POWERS, icon } from './powers.js';
+
 const $ = (id) => document.getElementById(id);
 
 // The seven letters of the title, drawn as thick rounded strokes.
@@ -37,6 +39,12 @@ export class UI {
   state(s) { document.body.className = s; }
   score(n, cheese, best) { this.text('score', String(n)); this.text('cheese', String(cheese)); this.text('best', String(best)); }
   speed(v) { this.text('speed', `${v.toFixed(1)}\u00d7`); }
+  // One badge per active power, with a ring that runs out.
+  powers(fx) {
+    const box = $('fx'), on = Object.keys(fx).filter((k) => fx[k] > 0), key = on.join();
+    if (key !== this.fxKey) { this.fxKey = key; box.innerHTML = on.map((k) => `<div class="fx ${POWERS[k].good ? 'good' : 'bad'}"><span class="dial">${icon(k)}</span><b>${POWERS[k].name}</b></div>`).join(''); }
+    on.forEach((k, i) => { box.children[i].firstElementChild.style.setProperty('--left', `${Math.round(fx[k] / POWERS[k].time * 360)}deg`); });
+  }
   toast(msg) { const e = $('toast'); e.textContent = msg; e.classList.remove('go-now'); void e.offsetWidth; e.classList.add('go-now'); }
   pop() { const e = $('score'); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
   charge(on, v, x, y) {

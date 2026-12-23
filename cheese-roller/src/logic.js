@@ -1,6 +1,8 @@
 // Game rules only: physics, collisions and the endless course. Nothing here draws anything,
 // so tools/fairness-test.mjs can play thousands of metres without a browser.
 
+import { BAD, GOOD } from './powers.js';
+
 export const G = 30;
 export const R = 0.9;              // cheese wheel radius
 export const VY_MIN = 7.2;
@@ -46,7 +48,9 @@ export class Level {
   // flat: an endless empty boardwalk, used behind the item shop.
   constructor(seed, flat = false) {
     this.rand = rng(seed); this.flat = flat;
-    this.solids = []; this.traps = []; this.forks = []; this.cheeses = [];
+    this.solids = []; this.traps = []; this.forks = []; this.cheeses = []; this.powers = [];
+    // Powers have their own dice, so they never change the course itself.
+    this.luck = rng(seed ^ 0x5bd1e995); this.nextPower = 42; this.given = 0; this.lastPower = '';
     this.id = 1; this.time = 0;
     this.sinceMover = 0; this.sinceFork = 0; this.lastKind = '';
     this.plat(-22, 24, 0);
@@ -148,7 +152,21 @@ export class Level {
       const n = 3 + Math.floor(this.rand() * 3);
       this.row(x0 + len / 2 - n * 0.67, top, n);
     }
-    this.x = s.x1; this.top = top;
+    this.x = s.x1; this.top = top; this.power(s);
+  }
+
+  // Now and then a power floats over a platform: low ones are rolled into, high ones need a jump.
+  power(s) {
+    if (s.x1 < this.nextPower) return;
+    const roll = (a, b) => a + (b - a) * this.luck();
+    for (let i = 0; i < 8; i++) {
+      const x = roll(s.x0 + 2.6, s.x1 - 2.6);
+      if (this.traps.some((t) => Math.abs(t.x - x) < 3) || this.solids.some((o) => o.type === 'crate' && x > o.x0 - 2.6 && x < o.x1 + 2.6) || this.forks.some((f) => Math.abs(f.px - x) < 7.5)) continue;
+      // The first two are always friendly.
+      const good = this.given < 2 || this.luck() < 0.5, list = (good ? GOOD : BAD).filter((k) => k !== this.lastPower), kind = list[Math.floor(this.luck() * list.length)];
+      this.powers.push({ id: this.id++, kind, x, y: s.top + (this.luck() < (good ? 0.45 : 0.6) ? 1.15 : 4.6), taken: false });
+      this.lastPower = kind; this.given++; this.nextPower = x + speedAt(x) * roll(6.5, 10.5); return;
+    }
   }
 
   update(t) {
@@ -166,16 +184,17 @@ export class Level {
   prune(x) {
     const keep = (a, right) => { while (a.length && right(a[0]) < x) a.shift(); };
     keep(this.solids, (s) => s.x1 + 3); keep(this.traps, (s) => s.x + 2);
-    keep(this.forks, (s) => s.px + 8); keep(this.cheeses, (s) => s.x + 2);
+    keep(this.forks, (s) => s.px + 8); keep(this.cheeses, (s) => s.x + 2); keep(this.powers, (s) => s.x + 2);
   }
 }
 
 export function newPlayer() {
-  return { x: 0, y: R, vx: speedAt(0), vy: 0, ground: null, coyote: 0, alive: true, cheese: 0, spin: 0 };
+  return { x: 0, y: R, vx: speedAt(0), vy: 0, ground: null, coyote: 0, alive: true, cheese: 0, spin: 0, fx: {}, aired: false };
 }
 
-export function canJump(p) { return p.alive && (p.ground || p.coyote > 0); }
+export function canJump(p) { return p.alive && (p.ground || p.coyote > 0 || (p.fx.double > 0 && !p.aired)); }
 export function jump(p, c) {
+  if (!p.ground && p.coyote <= 0) p.aired = true;   // the second jump of a double jump
   p.vy = jumpVy(c); p.vx = speedAt(p.x) + AIR_BOOST * c; p.ground = null; p.coyote = 0;
 }
 
@@ -204,7 +223,7 @@ export function step(p, lvl, dt, events = []) {
       if (s.x0 > p.x + 4) break;
       if (p.vy <= 0 && p.x >= s.x0 - EDGE && p.x <= s.x1 + EDGE && prevBottom >= s.prevTop - 0.12 && p.y - R <= s.top) {
         const impact = -p.vy;
-        p.y = s.top + R; p.vy = 0; p.ground = s;
+        p.y = s.top + R; p.vy = 0; p.ground = s; p.aired = false;
         events.push({ type: 'land', impact });
         break;
       }
@@ -226,7 +245,15 @@ export function step(p, lvl, dt, events = []) {
     if (segDist(p.x, hy, tx, ty, bx, by) < HEAD_R * 0.8 + 0.42 || segDist(p.x, hy, bx, by, f.px, f.py) < HEAD_R * 0.8 + 0.15
       || segDist(p.x, p.y, tx, ty, f.px, f.py) < R * 0.9 + 0.2) { p.alive = false; events.push({ type: 'crash', kind: 'fork' }); return events; }
   }
+  for (const o of lvl.powers) {
+    if (!o.taken && Math.abs(o.x - p.x) < 3 && (Math.hypot(o.x - p.x, o.y - p.y) < R + 0.5 || Math.hypot(o.x - p.x, o.y - hy) < 1.15)) { o.taken = true; events.push({ type: 'power', kind: o.kind, x: o.x, y: o.y }); }
+  }
+  if (p.fx.vanish > 0) return events;
   for (const c of lvl.cheeses) {
+    if (p.fx.magnet > 0 && !c.taken && c.x < p.x + 11 && c.x > p.x - 5) {
+      // Pulled in faster and faster.
+      c.pull = Math.min(34, (c.pull ?? 4) + 46 * dt); const dx = p.x - c.x, dy = p.y + 0.6 - c.y, l = Math.hypot(dx, dy) || 1, m = Math.min(l, (c.pull + p.vx) * dt); c.x += dx / l * m; c.y += dy / l * m;
+    }
     if (c.x > p.x + 3) continue;
     if (!c.taken && (Math.hypot(c.x - p.x, c.y - p.y) < R + 0.38 || Math.hypot(c.x - p.x, c.y - hy) < 0.95)) { c.taken = true; p.cheese++; events.push({ type: 'collect', x: c.x, y: c.y }); }
   }

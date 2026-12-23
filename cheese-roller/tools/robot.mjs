@@ -7,13 +7,13 @@ let nodes = 0;
 
 export function advance(lvl, s, action, n = TICK) {
   const p = { ...s.p }; let t = s.t;
-  const cheeses = lvl.cheeses; lvl.cheeses = [];
+  const { cheeses, powers } = lvl; lvl.cheeses = []; lvl.powers = [];
   if (action >= 0) jump(p, action);
   for (let i = 0; i < n && p.alive; i++) {
     lvl.update(t); t += DT; lvl.update(t); step(p, lvl, DT);
     if (p.y < -30) p.alive = false;
   }
-  lvl.cheeses = cheeses;
+  lvl.cheeses = cheeses; lvl.powers = powers;
   for (const tr of lvl.traps) tr.snapped = false;
   return { p, t };
 }

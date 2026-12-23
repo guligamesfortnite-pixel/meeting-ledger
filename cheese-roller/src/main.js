@@ -14,6 +14,8 @@ import { Sound } from './audio.js';
 import { UI } from './ui.js';
 import { Trail } from './trail.js';
 import { Shop, WEDGE } from './shop.js';
+import { Vision, SKY } from './vision.js';
+import { POWERS } from './powers.js';
 import { challenge, timeLeft } from './daily.js';
 import { thumbnail } from './thumbs.js';
 
@@ -32,11 +34,12 @@ const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(36, 1, 0.5
 const target = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, samples: 4 });
 const composer = new EffectComposer(renderer, target);
 const bloom = new UnrealBloomPass(new THREE.Vector2(4, 4), 0.5, 0.65, 0.95);
-composer.addPass(new RenderPass(scene, camera)); composer.addPass(bloom); composer.addPass(new OutputPass()); composer.addPass(new FXAAPass());
+const view = new RenderPass(scene, camera), vision = new Vision(); composer.addPass(view); composer.addPass(bloom); composer.addPass(new OutputPass()); composer.addPass(new FXAAPass()); composer.addPass(vision.pass);
 
 const ui = new UI(), sound = new Sound(store.get('muted', false)), weather = new Weather(showWeather);
 const mats = makeMaterials(), world = new World(scene, mats), hero = new Character(mats), dust = new Particles(scene);
-const sky = new Sky(scene, renderer, () => weather.target());
+const course = scene.children.length, sky = new Sky(scene, renderer, () => weather.target());
+for (const o of scene.children.slice(course)) o.traverse((c) => { if (!c.isLight) c.layers.set(SKY); }); camera.layers.enable(SKY);
 sky.onThunder = () => sound.play('thunder');
 scene.add(hero.root);
 const trail = new Trail(scene);
@@ -84,6 +87,13 @@ function openShop() {
   world.setLevel(level); world.sync(); hero.reset(); trail.clear(); cam.x -= x; cam.y = 0; cam.ground = 0; if (Math.abs(cam.x) > 8) cam.x = 0; cam.off = cam.x; sound.playing = false;
   state = 'shop'; show('shop'); sound.play('pick'); shop.open();
 }
+// Powers. player.fx holds the seconds left of each one; rush is how fast time runs because of them.
+let rush = 1;
+function givePower(kind, x, y) {
+  const p = POWERS[kind], fx = player.fx; if (kind === 'fast') delete fx.slow; if (kind === 'slow') delete fx.fast;
+  fx[kind] = p.time; ui.toast(p.shout); sound.play(p.good ? 'good' : 'bad'); dust.power(x, y, p.good); hero.impulse(p.good ? 4 : -4);
+  if (kind === 'vanish') for (const c of level.cheeses) if (!c.taken && Math.abs(c.x - player.x) < 16) dust.collect(c.x, c.y);
+}
 const score = () => Math.floor(Math.max(0, player.x)) + player.cheese * 10;
 
 function press() {
@@ -105,7 +115,7 @@ const tint = () => { const h = sky.pal.hs, k = 0.55 + sky.pal.hI * 0.35; return 
 const WHY = { trap: ['Snap!', 'The mousetrap got you.'], crate: ['Bonk!', 'That crate was solid.'], fork: ['Forked!', 'Stay low when the fork swings by.'], plat: ['Bonk!', 'Let go just before the edge.'], mover: ['Bonk!', 'Let go just before the edge.'], fall: ['Whoops!', 'A long way down, into soft clouds.'] };
 function die(kind) {
   if (state !== 'play') return;
-  player.alive = false; state = 'dead'; endTime = time; lastDeath = kind; holding = false; sound.playing = false;
+  player.alive = false; player.fx = {}; state = 'dead'; endTime = time; lastDeath = kind; holding = false; sound.playing = false;
   if (kind === 'fall') sound.play('whee');
   else { hero.startTumble(); hero.impulse(-5); timeScale = 0.25; shake = 0.5; dust.burst(player.x + 0.6, player.y); sound.play(kind === 'trap' ? 'snap' : kind === 'fork' ? 'clang' : 'bonk'); }
   const s = score(); if (s > best) { best = s; store.set('best', best); }
@@ -182,10 +192,10 @@ function moveCamera(dt) {
   const groundY = player.ground ? player.ground.top : Math.min(player.y - R, (cam.ground ?? 0) + 2.6);
   if (player.alive) cam.ground = groundY;
   cam.y += (Math.max(cam.ground ?? 0, cam.y - 5) - cam.y) * k(player.ground ? 3.4 : 1.8);
-  const z = lerp(lerp(8.6, 13, portrait) + cam.shop * lerp(shopTab === 'sweater' ? -0.9 : 0.5, 4.5, portrait), dist, cam.zoom); shake = Math.max(0, shake - dt * 1.4);
+  const z = lerp(lerp(8.6, 13, portrait) + cam.shop * lerp(shopTab === 'sweater' ? -0.9 : 0.5, 4.5, portrait), dist, cam.zoom) * (1 + 0.16 * vision.triple); camera.fov = 36 + (state === 'play' ? (rush - 1) * 14 : 0); camera.updateProjectionMatrix(); shake = Math.max(0, shake - dt * 1.4);
   const sx = Math.sin(time * 71) * shake * 0.35, sy = Math.cos(time * 57) * shake * 0.35;
   camera.position.set(cam.x - lerp(-0.7, 0.7, cam.zoom) + sx, cam.y + lerp(2.6, 4.5, cam.zoom) + sy, z);
-  look.set(cam.x + sx, cam.y + lerp(lerp(1.72, 2.5, portrait) - cam.shop * portrait * 3.7, lerp(2.15, 1.2, portrait), cam.zoom) + sy, 0); camera.lookAt(look);
+  look.set(cam.x + sx, cam.y + lerp(lerp(1.72, 2.5, portrait) - cam.shop * portrait * 3.7, lerp(2.15, 1.2, portrait), cam.zoom) + sy, 0); camera.lookAt(look); vision.tilt(camera);
   const { near: n, far: f } = camera; sky.u.uBeamZ.value = (f + n) / (f - n) - 2 * f * n / ((f - n) * (z + 1.7));
   scene.fog.near += z - 18.5; scene.fog.far += z - 18.5;
 }
@@ -198,7 +208,10 @@ function frame(now) {
   tick(Math.min(raw, 1 / 20)); composer.render();
 }
 function tick(real) {
-  timeScale += (1 - timeScale) * Math.min(1, real * 2.2); const dt = real * timeScale; time += real;
+  timeScale += (1 - timeScale) * Math.min(1, real * 2.2); time += real;
+  for (const k of Object.keys(player.fx)) if (state === 'play' && (player.fx[k] -= real * timeScale) <= 0) { delete player.fx[k]; sound.play('fade'); }
+  rush += ((player.fx.fast > 0 ? 1.4 : player.fx.slow > 0 ? 0.65 : 1) - rush) * Math.min(1, real * 5);
+  const dt = real * timeScale * (state === 'play' ? rush : 1); vision.update(real, player.fx); world.hide += ((player.fx.vanish > 0 ? 1 : 0) - world.hide) * Math.min(1, real * 9); ui.powers(player.fx);
   if (holding && state === 'play') charge = Math.min(1, charge + dt / chargeTime(player.x));
 
   if (state === 'play') {
@@ -211,9 +224,10 @@ function tick(real) {
     for (const e of events) {
       if (e.type === 'land' && e.impact > 1.2) { const k = clamp(e.impact / 15, 0.1, 1); hero.impulse(-2 - k * 5.5); dust.dust(player.x, player.y - R, k, sky.wet, tint()); sound.play('land', k); }
       if (e.type === 'collect') { dust.collect(e.x, e.y); sound.play('collect', streak); streak++; streakT = 1.1; ui.pop(); }
+      if (e.type === 'power') givePower(e.kind, e.x, e.y);
       if (e.type === 'crash') die(e.kind);
     }
-    const pace = speedAt(player.x) / START_SPEED; ui.speed(pace); sound.pace = 1 + (pace - 1) * 0.28;
+    const pace = speedAt(player.x) / START_SPEED; ui.speed(pace * rush); sound.pace = (1 + (pace - 1) * 0.28) * (0.5 + rush * 0.5);
     if (pace >= faster + 0.25) { faster += 0.25; ui.toast(faster % 0.5 ? 'Faster!' : `${faster.toFixed(1)}\u00d7 speed!`); sound.play('faster'); }
     level.generate(player.x + 95); level.prune(player.x - 32); world.sync();
     const near = level.solids.find((s) => s.x1 > player.x - 6), low = near ? near.top : 0;
@@ -249,6 +263,7 @@ function tick(real) {
   bloom.strength = lerp(0.3, 0.62, sky.night) + sky.u.uGold.value * sky.u.uSunVis.value * 0.12;
 
   if (today && state === 'play' && !record.won && score() >= today.goal) recordDaily(score());
+  v3.set(player.x + 2.4, player.y + 0.7, 0); view.camera = vision.apply(camera, v3, 6.4 + (player.vx - START_SPEED) * 0.45, renderer.domElement.width, renderer.domElement.height);
   ui.score(score(), player.cheese, Math.max(today ? record.best : best, score()));
   v3.set(player.x, player.y + R + 2.15, 0).project(camera); ui.charge(holding && state === 'play', charge, (v3.x * 0.5 + 0.5) * innerWidth, (0.5 - v3.y * 0.5) * innerHeight);
   sound.night = sky.night; sound.ambience({ rain: sky.s.rain, wind: sky.s.wind, rolling: grounded && state === 'play' ? 1 : 0 });
@@ -258,5 +273,5 @@ function tick(real) {
 function moveCameraAfterSky(real) { sky.update(real, time, camera, player.alive ? player : { x: player.x, y: cam.y }, renderer.domElement.height * 1.55); moveCamera(real); }
 
 ui.muted(sound.muted); newRun(false); if (location.hash === '#daily') openDaily(); cam.x = player.x - (innerWidth > innerHeight ? 2.15 : 0);
-if (location.hash === '#debug') window.cheeseRoller = { get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, tuneDetail, hero, get time() { return runTime; }, get today() { return today; }, get record() { return record; }, shop, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
+if (location.hash === '#debug') window.cheeseRoller = { get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, get time() { return runTime; }, get today() { return today; }, get record() { return record; }, shop, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
 requestAnimationFrame(frame);

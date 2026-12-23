@@ -1,5 +1,6 @@
 // Turns the course data from logic.js into wooden platforms, traps, crates, forks and cheese.
 import * as THREE from 'three';
+import { badge } from './powers.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as tex from './textures.js';
 import { FORK_LEN, clamp } from './logic.js';
@@ -65,20 +66,20 @@ export class World {
       ball: new THREE.SphereGeometry(1, 20, 14), box: new RoundedBoxGeometry(1, 1, 1, 3, 0.06), flag: new THREE.BufferGeometry(),
     };
     this.g.flag.setAttribute('position', new THREE.Float32BufferAttribute([-0.15, 0, 0, 0.15, 0, 0, 0, -0.32, 0], 3)); this.g.flag.computeVertexNormals();
-    this.shared = new Set(Object.values(this.g));
+    this.shared = new Set(Object.values(this.g)); this.badges = {}; this.hide = 0;
   }
 
   setLevel(level) { for (const [id, v] of this.views) this.drop(id, v); this.level = level; }
   drop(id, v) {
     this.scene.remove(v.obj); this.views.delete(id);
-    v.obj.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !this.shared.has(o.geometry)) o.geometry.dispose(); });
+    v.obj.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.isSprite && !this.shared.has(o.geometry)) o.geometry.dispose(); });
   }
 
   sync() {
     const L = this.level, alive = new Set();
     const need = (list, make) => { for (const o of list) { alive.add(o.id); if (!this.views.has(o.id)) { const v = { obj: make(o), data: o }; this.views.set(o.id, v); this.scene.add(v.obj); } } };
     need(L.solids, (s) => (s.type === 'crate' ? this.crate(s) : this.platform(s)));
-    need(L.traps, (t) => this.trap(t)); need(L.forks, (f) => this.fork(f)); need(L.cheeses, (c) => this.pickup(c));
+    need(L.traps, (t) => this.trap(t)); need(L.forks, (f) => this.fork(f)); need(L.cheeses, (c) => this.pickup(c)); need(L.powers, (p) => this.power(p));
     for (const [id, v] of this.views) if (!alive.has(id)) this.drop(id, v);
   }
 
@@ -187,6 +188,13 @@ export class World {
     const o = this.mesh(this.g.wedge, this.m.pickup, [c.x, c.y, 0], [1.12, 1.12, 1.12]); o.userData.phase = c.x; return o;
   }
 
+  power(p) {
+    const g = new THREE.Group(), m = this.badges[p.kind] ??= new THREE.SpriteMaterial({ map: Object.assign(new THREE.CanvasTexture(badge(p.kind)), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }), transparent: true, alphaTest: 0.02 });
+    const s = new THREE.Sprite(m); s.scale.setScalar(1.55); g.add(s); g.userData.power = s;
+    g.position.set(p.x, p.y, 0.1); return g;
+  }
+
+  // hide: 0 to 1, how far the cheese has vanished.
   update(dt, t, wind) {
     for (const v of this.views.values()) {
       const d = v.data, o = v.obj;
@@ -194,8 +202,13 @@ export class World {
       else if (o.userData.swing) o.userData.swing.rotation.z = d.angle;
       else if (o.userData.arm) { const a = o.userData.arm; a.rotation.z = d.snapped ? Math.min(Math.PI * 0.96, a.rotation.z + dt * 32) : 0.42 + Math.sin(t * 3 + d.x) * 0.05; }
       else if (o.userData.phase !== undefined) {
+        o.position.x = d.x;
         if (d.taken) { v.gone = (v.gone || 0) + dt * 5.5; o.scale.setScalar(Math.max(0.001, 1.12 * (1 + v.gone * 0.8) * (1 - v.gone))); o.position.y += dt * 3; o.visible = v.gone < 1; }
-        else { o.rotation.set(0.35, Math.sin(t * 1.9 + d.x * 0.5) * 0.85, 0.25); o.position.y = d.y + Math.sin(t * 2.6 + d.x) * 0.08; }
+        else { o.rotation.set(0.35, Math.sin(t * 1.9 + d.x * 0.5) * 0.85, 0.25); o.position.y = d.y + Math.sin(t * 2.6 + d.x) * 0.08; o.scale.setScalar(Math.max(0.001, 1.12 * (1 - this.hide))); o.visible = this.hide < 0.98; }
+      } else if (o.userData.power) {
+        const s = o.userData.power, beat = 1 + Math.sin(t * 5 + d.x) * 0.05;
+        if (d.taken) { v.gone = (v.gone || 0) + dt * 4; o.scale.setScalar(1 + v.gone * 0.9); o.visible = v.gone < 1; o.position.y += dt * 2; }
+        else { o.position.y = d.y + Math.sin(t * 2.2 + d.x) * 0.12; s.scale.setScalar(1.55 * beat); s.material.rotation = Math.sin(t * 2.4) * 0.1; }
       } else if (d.type === 'plat') for (const c of o.children) if (c.userData.flag) c.rotation.x = Math.sin(t * (2.4 + wind * 0.12) + c.userData.flag * 0.9 + d.x0) * clamp(0.16 + wind * 0.018, 0, 0.6);
     }
   }

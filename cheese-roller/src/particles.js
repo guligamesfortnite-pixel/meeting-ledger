@@ -37,6 +37,11 @@ export class Particles {
     for (let i = 0; i < 15; i++) { const a = i / 15 * 6.28 + rand(-0.2, 0.2), v = rand(1.6, 4.2); this.add('glow', { x, y, z: 0.4, vx: Math.cos(a) * v + 3, vy: Math.sin(a) * v, vz: rand(0, 1.5), drag: 3, size: rand(0.16, 0.42), life: rand(0.35, 0.75), c: [1.6, 1.05, 0.35], a: 1 }); }
     this.add('glow', { x, y, z: 0.5, vx: 3, size: 1.3, grow: 1.2, life: 0.2, c: [0.8, 0.5, 0.15], a: 0.45 });
   }
+  power(x, y, good) {
+    const c = good ? [0.4, 1.7, 1.3] : [1.3, 0.45, 1.9];
+    for (let i = 0; i < 34; i++) { const a = i / 34 * 6.28, v = rand(3, 8); this.add('glow', { x, y, z: 0.5, vx: Math.cos(a) * v + 4, vy: Math.sin(a) * v, vz: rand(0, 2), drag: 3, size: rand(0.2, 0.5), life: rand(0.45, 0.9), c, a: 1 }); }
+    this.add('glow', { x, y, z: 0.5, vx: 4, size: 2.4, grow: 1.4, life: 0.28, c, a: 0.5 });
+  }
   burst(x, y) { for (let i = 0; i < 26; i++) this.crumb(x, y, 1.5); this.dust(x, y, 1, 0, [1, 0.93, 0.8]); }
   drop(x, y, k = 1) { this.add('soft', { x, y, z: rand(-1.4, 1.5), vx: rand(-1.3, 1.3) * k, vy: rand(1.2, 2.8) * k, g: 14, size: rand(0.07, 0.14), life: rand(0.2, 0.34), c: [0.8, 0.9, 1], a: 0.85 }); }
   spray(x, y) { this.add('soft', { x, y, z: rand(-0.4, 0.8), vx: rand(-3.4, -0.8), vy: rand(1, 3), g: 12, size: rand(0.08, 0.17), life: rand(0.25, 0.4), c: [0.82, 0.91, 1], a: 0.8 }); }

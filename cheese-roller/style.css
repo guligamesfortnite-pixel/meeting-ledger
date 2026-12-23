@@ -121,3 +121,13 @@ body:not(.today) .if-day, .today .if-free { display: none !important; }
 .best { white-space: nowrap; }
 @media (max-width: 620px) { #scorebox { max-width: none; } #start .row { gap: 12px 10px; max-width: 350px; } #start .go:not([data-roll]) { font-size: 17px; padding: 11px 17px; } #start .go[data-roll] { margin: 0 20%; } }
 .over .sub { opacity: 0; }
+
+/* Active powers */
+#fx { position: fixed; left: 24px; top: 118px; z-index: 1; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+.fx { display: flex; align-items: center; gap: 8px; animation: fxin .3s cubic-bezier(.2, 1.6, .4, 1); }
+.fx b { font-size: 18px; font-weight: 800; color: #fff8ec; paint-order: stroke fill; -webkit-text-stroke: 5px #5a2f16; }
+.dial { width: 52px; height: 52px; border-radius: 50%; padding: 5px; background: conic-gradient(var(--c) var(--left, 360deg), #2a1630aa 0); box-shadow: 0 3px 8px #1a0e2455; } .good .dial { --c: #ffd24a; } .bad .dial { --c: #c98bff; }
+.dial svg { display: block; width: 42px; height: 42px; border-radius: 50%; padding: 6px; } .good svg { background: #2ba694; } .bad svg { background: #6a2aa8; }
+@keyframes fxin { from { opacity: 0; transform: scale(.4); } }
+body:not(.play) #fx { display: none; }
+@media (max-width: 620px) { #fx { left: 14px; top: 100px; } .fx b { font-size: 15px; } .dial { width: 44px; height: 44px; } .dial svg { width: 34px; height: 34px; padding: 5px; } }

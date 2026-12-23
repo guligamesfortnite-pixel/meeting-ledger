@@ -17,6 +17,15 @@ The game opens in your browser (or go to http://localhost:5173).
 - **M**: sound on or off.
 - The longer you roll, the faster the cheese gets.
 
+## Powers
+
+Roll or jump into a bubble to get its power for a few seconds.
+
+- Round green bubbles help: **Magnet** (pulls in cheese), **Speed**, **Double jump** (press again in the air).
+- Spiky purple bubbles cause trouble: **Slow**, **No cheese**, **Dizzy**, **Lights out**, **Seeing triple**.
+
+Names and times are in `src/powers.js`.
+
 ## Daily challenge
 
 One course a day, the same for everyone, changing at midnight in Israel. Beat the goal score for a one-time cheese bonus, and copy your score to send to friends. A link ending in `#daily` opens it directly.
