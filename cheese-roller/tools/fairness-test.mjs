@@ -1,6 +1,6 @@
 // Proves every course can be finished: a robot player looks ahead and searches for jumps.
 // It also checks that the first 20 seconds can be cleared with nothing but quick taps.
-import { Level, newPlayer, step, jump, speedAt } from '../src/logic.js';
+import { Level, newPlayer, step, jump, speedAt, gateAt, R } from '../src/logic.js';
 import { challenge } from '../src/daily.js';
 import { DT, HORIZON, advance, plan } from './robot.mjs';
 
@@ -8,7 +8,7 @@ const seeds = Number(process.argv[2] ?? 25), metres = Number(process.argv[3]) ||
 const days = Number(process.argv[4] ?? 30), skip = Number(process.argv[5]) || 0;
 // Random courses, then the daily challenges from today on.
 const courses = [...Array.from({ length: seeds }, (_, i) => [`seed ${i + 1}`, (i + 1) * 7919]), ...Array.from({ length: days }, (_, i) => { const c = challenge(new Date(Date.now() + (i + skip) * 864e5)); return [c.day, c.seed]; })];
-let failed = 0; const powers = {}; let blocked = 0;
+let failed = 0; const powers = {}; let blocked = 0; const gates = { ramp: 0, swing: 0 };
 const seen = { crate: 0, mover: 0, plat: 0, trap: 0, fork: 0 };
 for (const [name, seed] of courses) {
   const lvl = new Level(seed);
@@ -19,6 +19,7 @@ for (const [name, seed] of courses) {
     for (const o of lvl.solids) if (!counted.has(o.id)) { counted.add(o.id); seen[o.type]++; }
     for (const o of lvl.traps) if (!counted.has(o.id)) { counted.add(o.id); seen.trap++; }
     for (const o of lvl.forks) if (!counted.has(o.id)) { counted.add(o.id); seen.fork++; }
+    for (const o of lvl.gates) if (!counted.has(o.id)) { counted.add(o.id); gates[o.kind]++; }
     for (const o of lvl.powers) if (!counted.has(o.id)) {
       counted.add(o.id); powers[o.kind] = (powers[o.kind] ?? 0) + 1;
       if (!lvl.solids.some((s) => s.type === 'plat' && o.x > s.x0 + 2 && o.x < s.x1 - 2 && o.y > s.top) || lvl.solids.some((s) => s.type === 'crate' && o.x > s.x0 - 1.5 && o.x < s.x1 + 1.5)) blocked++;
@@ -41,9 +42,25 @@ for (let seed = 1; seed <= 200; seed++) {
   }
   if (!p.alive) easyFails++;
 }
+// Every jump off the end of a run-up must catch the swing, and every way of meeting a ramp must launch.
+// For each one: any strength of jump, let go anywhere in the last few metres, with and without a second jump.
+let caught = 0, missed = 0, rolled = 0;
+for (let seed = 1; seed <= 12; seed++) {
+  const lvl = new Level(seed * 31337); lvl.generate(3400);
+  for (const g of lvl.gates) for (const back of [0, 0.5, 1, 1.5, 2]) for (const c of [-1, 0, 0.25, 0.5, 0.75, 1]) for (const twice of [false, true]) {
+    const s = lvl.solids.find((o) => o.type === 'plat' && Math.abs(o.x1 - g.x0) < 0.01), p = newPlayer(); p.x = g.x0 - 3; p.y = s.top + R; p.ground = s; p.vx = speedAt(p.x);
+    let jumped = false, second = false; if (twice) p.fx.double = 9;
+    for (let t = 0; t < 9 && p.alive && p.y > -15 && !(p.ground === g.landing); t += DT) {
+      if (c >= 0 && !jumped && p.ground && p.x >= g.x0 - back) { jump(p, c); jumped = true; } else if (twice && jumped && !second && !p.ride && p.vy < 1 && !p.ground) { jump(p, c); second = true; }
+      step(p, lvl, DT);
+    }
+    const ok = p.ground === g.landing; if (g.kind === 'swing' && c < 0) rolled += ok; else if (ok) caught++; else missed++;
+  }
+}
+console.log(`milestones met: ${gates.ramp} ramps, ${gates.swing} swings. Jumps that reached the next world: ${caught}/${caught + missed}; swings caught without jumping: ${rolled}`);
 console.log(`courses finished: ${courses.length - failed}/${courses.length} (${metres} m each, ${days} of them daily challenges)`);
 console.log(`obstacles met:`, seen);
 console.log('powers placed:', powers, `in a bad spot: ${blocked}`);
 console.log(`first 20 s cleared with quick taps: ${200 - easyFails}/200`);
 console.log(`speed: start ${speedAt(0).toFixed(1)}, at ${metres} m ${speedAt(metres).toFixed(1)}`);
-process.exit(failed || blocked || easyFails ? 1 : 0);
+process.exit(failed || blocked || missed || rolled || easyFails ? 1 : 0);

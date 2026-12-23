@@ -17,6 +17,15 @@ The game opens in your browser (or go to http://localhost:5173).
 - **M**: sound on or off.
 - The longer you roll, the faster the cheese gets.
 
+## Worlds
+
+Milestones wait at 250, 550, 900 and 1300 metres, then every 450. Each one throws you through a portal into the next world: The Boardwalk, Snowy Peaks, Candy Land, Crystal Cave, Cheese Moon, and round again.
+
+- **Ramp**: just roll up it.
+- **Swing**: jump off the end of the boardwalk to land on it. The second milestone is always a swing; later ones sometimes are.
+
+Names, colours and scenery are in `src/lands.js`; the ramps, swings and flights are in `src/logic.js`.
+
 ## Powers
 
 Roll or jump into a bubble to get its power for a few seconds.

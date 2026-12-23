@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import * as tex from './textures.js';
 import { clamp, lerp } from './logic.js';
+import { LANDS } from './lands.js';
 
 const C = (h) => new THREE.Color(h), smooth = THREE.MathUtils.smoothstep;
 // Palettes at a few sun heights (degrees); everything in between is blended.
@@ -28,7 +29,8 @@ const FULL = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(positi
 
 export class Sky {
   constructor(scene, renderer, getTarget) {
-    this.scene = scene; this.renderer = renderer; this.getTarget = getTarget;
+    this.scene = scene; this.renderer = renderer; this.land = 0; this.look = {}; this.hillMaps = [];
+    this.getTarget = () => ({ ...getTarget(), ...this.look.force });
     this.s = { ...getTarget() };         // the current, smoothed state
     this.pal = { ...KEYS[3] }; for (const k of COLORS) this.pal[k] = new THREE.Color();
     this.flash = 0; this.nextBolt = 2; this.shoot = 4; this.envT = 0; this.onThunder = null; this.wet = this.s.rain; this.drift = 0;
@@ -39,7 +41,7 @@ export class Sky {
       uStars: { value: 0 }, uFlash: { value: 0 }, uGold: { value: 0 }, uBeamZ: { value: 1 }, uPhase: { value: ((Date.now() / 86400000 - 10962.76) / 29.530589) % 1 },
       uTop: { value: this.pal.top }, uMid: { value: this.pal.mid }, uLow: { value: this.pal.low }, uSunCol: { value: this.pal.sun }, uHaze: { value: this.pal.haze },
     };
-    this.background(); this.overlay(); this.hills(); this.clouds(); this.mist(); this.rain(); this.fireflies(); this.bolt(); this.streak();
+    this.background(); this.overlay(); this.hills(); this.clouds(); this.mist(); this.rain(); this.fireflies(); this.bolt(); this.streak(); this.flakes(); this.planet();
 
     this.hemi = new THREE.HemisphereLight(); scene.add(this.hemi);
     this.light = new THREE.DirectionalLight('#fff', 3); this.light.castShadow = true;
@@ -113,14 +115,40 @@ export class Sky {
     this.layers = [
       { z: -120, w: 230, h: 50, y: -36, par: 0.05, mix: 0.15 }, { z: -95, w: 190, h: 40, y: -32, par: 0.1, mix: 0.55 }, { z: -70, w: 150, h: 30, y: -27, par: 0.2, mix: 1 },
     ].map((l, i) => {
-      const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: tex.hills(i) }, off: { value: 0 }, col: { value: new THREE.Color() }, haze: { value: new THREE.Color() }, win: { value: 0 }, fogA: { value: 0 }, flash: this.u.uFlash },
+      const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: tex.hills(i) }, off: { value: 0 }, col: { value: new THREE.Color() }, haze: { value: new THREE.Color() }, win: { value: 0 }, glow: { value: new THREE.Vector3(2.4, 1.35, 0.45) }, fogA: { value: 0 }, flash: this.u.uFlash },
         vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: `uniform sampler2D map; uniform float off, win, fogA, flash; uniform vec3 col, haze; varying vec2 v;
+        fragmentShader: `uniform sampler2D map; uniform float off, win, fogA, flash; uniform vec3 col, haze, glow; varying vec2 v;
           void main(){ vec4 t = texture2D(map, vec2(v.x * 2. + off, v.y)); if (t.a < .01) discard; float shade = t.r / max(t.a, .01);
-          vec3 c = col * (.42 + shade * 1.25) * (1. + flash * .8); c = mix(haze, c, smoothstep(.02, .5, v.y)); c = mix(c, haze, fogA); c = mix(c, vec3(2.4, 1.35, .45), t.g * win * (1. - fogA)); gl_FragColor = vec4(c, t.a); }` });
+          vec3 c = col * (.42 + shade * 1.25) * (1. + flash * .8); c = mix(haze, c, smoothstep(.02, .5, v.y)); c = mix(c, haze, fogA); c = mix(c, glow, t.g * win * (1. - fogA)); gl_FragColor = vec4(c, t.a); }` });
       const m = new THREE.Mesh(new THREE.PlaneGeometry(l.w, l.h), mat); m.position.set(0, l.y + l.h / 2, l.z); m.renderOrder = -80 + i * 10; m.frustumCulled = false; this.group.add(m);
       return { ...l, m, u: mat.uniforms };
     });
+  }
+
+  // Hill pictures for the other worlds are painted ahead of time, one per call. False when all are done.
+  prepare(land) {
+    const style = LANDS[land].hills, maps = this.hillMaps[land] ??= []; if (land === 0 && !maps.length) this.layers.forEach((l) => maps.push(l.u.map.value));
+    if (maps.length > 2) return false; const t = tex.hills(maps.length, style); this.renderer.initTexture(t); maps.push(t); return true;
+  }
+  setLand(land) {
+    if (land === this.land) return; this.prepare(0); while (this.prepare(land));
+    this.land = land; this.look = LANDS[land].look; this.layers.forEach((l, i) => { l.u.map.value = this.hillMaps[land][i]; l.u.glow.value.set(...(LANDS[land].hillGlow ?? [2.4, 1.35, 0.45])); });
+    const f = this.look.flakes; this.snow.visible = !!f; if (f) { this.snow.geometry.setDrawRange(0, f[0]); this.snowU.mixed.value = f[1] ? 0 : 1; }
+    this.globe.visible = !!this.look.planet; Object.assign(this.s, this.getTarget()); this.wet *= this.look.force?.rain === 0 ? 0 : 1; this.envT = 0;
+  }
+  // Snow in the mountains, and slow sugar sprinkles in Candy Land.
+  flakes() {
+    const N = 260, g = new THREE.BufferGeometry(), s = new Float32Array(N * 3); for (let i = 0; i < s.length; i++) s[i] = Math.random();
+    g.setAttribute('position', new THREE.BufferAttribute(s, 3)); this.snowU = { t: this.u.uTime, cam: { value: new THREE.Vector3() }, px: { value: 1 }, light: { value: this.pal.cl }, mixed: { value: 0 }, map: { value: tex.dot() } };
+    this.snow = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.snowU, transparent: true, depthWrite: false,
+      vertexShader: `uniform float t, px, mixed; uniform vec3 cam, light; varying vec4 c; void main(){ vec3 s = position; float k = s.x * 40. + s.y * 17., fall = mix(1.7, .8, mixed) * (.6 + s.z);
+        vec3 p = vec3(s.x * 40. + sin(t * .9 + k) * .8 - t * mix(1.6, .3, mixed), s.y * 22. - t * fall, s.z * 13. - 9.); p.x = mod(p.x - cam.x, 40.) - 20. + cam.x; p.y = mod(p.y - cam.y, 22.) - 12. + cam.y;
+        c = vec4(mix(light * 1.1, .55 + .45 * cos(6.283 * (s.y * 5. + vec3(0., .33, .67))), mixed), .9); vec4 mv = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = px * (.12 + .16 * s.y) / -mv.z; }`,
+      fragmentShader: 'uniform sampler2D map; varying vec4 c; void main(){ gl_FragColor = vec4(c.rgb, c.a * smoothstep(.1, .7, texture2D(map, gl_PointCoord).a)); }' }));
+    this.snow.visible = false; this.snow.frustumCulled = false; this.snow.renderOrder = 55; this.scene.add(this.snow);
+  }
+  planet() {
+    this.globe = new THREE.Mesh(new THREE.PlaneGeometry(34, 34), new THREE.MeshBasicMaterial({ map: tex.planet(), transparent: true, depthWrite: false, fog: false })); this.globe.renderOrder = -86; this.globe.visible = false; this.globe.frustumCulled = false; this.group.add(this.globe);
   }
 
   clouds() {
@@ -212,8 +240,11 @@ export class Sky {
       else c.lerp(t.setRGB(L * 0.9, L * 1.0, L * 1.14), grey).multiplyScalar(dim);
     }
     p.top.lerp(p.haze, s.fog * 0.8); p.mid.lerp(p.haze, s.fog * 0.8); p.low.lerp(p.haze, s.fog * 0.8);
+    // Another world lays its own colours over the live sky, as bright or as dark as the hour outside.
+    if (this.look.tint) { const lit = this.look.fixed ? 1 : clamp(p.cl.r * 0.25 + p.cl.g * 0.6 + p.cl.b * 0.15, 0.2, 1); for (const [k2, [hex, amount = 1]] of Object.entries(this.look.tint)) p[k2].lerp(t.set(hex).multiplyScalar(lit), amount); }
     p.sunI = lerp(a.sunI, b.sunI, f) * (1 - s.overcast * 0.74) * (1 - s.fog * 0.6);
     p.hI = lerp(a.hI, b.hI, f) * (1 + s.overcast * 0.25) * (1 - s.storm * 0.12);
+    if (this.look.fixed) { p.sunI = this.look.sunI; p.hI = this.look.hI; }
   }
 
   update(dt, t, cam, focus, px) {
@@ -228,7 +259,7 @@ export class Sky {
     u.uSun.value.set(lerp(0.13, 0.87, s.day), 0.38 + 0.48 * clamp((s.alt + 6) / 46, 0, 1) ** 0.33);
     u.uMoon.value.set(cam.aspect < 1 ? 0.7 : 0.62, 0.77);
     u.uSunVis.value = clear * smooth(s.alt, -7, 1) * (1 - s.fog); u.uGold.value = 1 - smooth(s.alt, 6, 20);
-    u.uMoonVis.value = clear * night * (1 - s.fog); u.uStars.value = clear * night * (1 - s.fog) * (1 - s.cloud * 0.5);
+    u.uMoonVis.value = clear * night * (1 - s.fog) * (this.look.moon ?? 1); u.uStars.value = clear * night * (1 - s.fog) * (1 - s.cloud * 0.5) * (this.look.stars ?? 1);
 
     // Lightning: a quick double flash and a drawn bolt.
     this.nextBolt -= dt;
@@ -241,7 +272,7 @@ export class Sky {
     const cy = cam.position.y - 3.4;
     for (const l of this.layers) { l.m.position.y = l.y + l.h / 2 + cy * (0.96 - l.par * 0.4) + 3; l.u.off.value = cam.position.x * l.par / l.w * 2; l.u.col.value.copy(p.far).lerp(p.near, l.mix); l.u.haze.value.copy(p.haze); l.u.win.value = smooth(night, 0.3, 1); l.u.fogA.value = clamp(s.fog * 0.9 + s.rain * 0.22 * (1 - l.mix), 0, 1) * (1 - l.mix * 0.18); }
     for (const c of this.cl) {
-      const sea = c.kind === 'sea', a = sea ? 0.96 : smooth(s.cloud * 1.08, c.need, c.need + 0.12) * (1 - s.fog * 0.7);
+      const sea = c.kind === 'sea', a = sea ? this.look.sea ?? 0.96 : smooth(s.cloud * 1.08, c.need, c.need + 0.12) * (1 - s.fog * 0.7);
       c.u.a.value = a; c.m.visible = a > 0.01; if (!c.m.visible) continue;
       const span = c.span, x = c.x - cam.position.x * c.par - this.drift * c.vel;
       c.m.position.set((((x % span) + span) % span) - span / 2, c.y + cy * (sea ? 0.35 : 0.9), c.z); c.u.mixh.value = clamp(c.mix + s.fog * 0.5, 0, 1);
@@ -255,6 +286,8 @@ export class Sky {
     this.rainM.visible = s.rain > 0.02; this.rainU.amt.value = s.rain; this.rainU.t.value = t % 600; this.rainU.slant.value = clamp(s.wind * 0.0125, 0.05, 0.5);
     this.rainU.cam.value.set(cam.position.x, cam.position.y - 2, 0); this.rainU.col.value.copy(p.cl).lerp(new THREE.Color(0.85, 0.93, 1.1), 0.6);
     this.fly.a.value = clear * night * (1 - s.rain); this.flies.visible = this.fly.a.value > 0.02; this.fly.t.value = t; this.fly.px.value = px; this.fly.cam.value.copy(cam.position);
+
+    this.snowU.cam.value.copy(cam.position); this.snowU.px.value = px; if (this.globe.visible) this.globe.position.set(cam.aspect < 1 ? 7 : 26, 15 + cy * 0.95, -116);
 
     this.shoot -= dt;
     if (this.shoot < 0) { this.shoot = 3.5 + Math.random() * 6; if (u.uStars.value > 0.5) { this.star.visible = true; this.star.position.set(-30 + Math.random() * 62, 25 + Math.random() * 10 + cy, -110); this.star.rotation.z = -0.3 - Math.random() * 0.35; this.starT = 0; } }

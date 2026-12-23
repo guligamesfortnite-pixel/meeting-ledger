@@ -44,6 +44,23 @@ function rng(seed) {
 // Faster stretches of the course get longer platforms, so there is always time to react.
 const stretch = (x) => Math.max(1, speedAt(x) / 7.4);
 
+// Milestones. At each one a ramp or a swing throws the mouse through a portal into the next world.
+export const LAND_COUNT = 5;
+export const gateAt = (i) => [250, 550, 900, 1300][i] ?? 1300 + 450 * (i - 3);
+export const RAMP_LEN = 9, RAMP_UP = 5, SWING_LEN = 6.2;
+const FLY_TIME = 2.7, FLY_VX = 14, RELEASE = 0.84;   // seconds, metres per second, and the angle the swing lets go at
+export const rampY = (g, x) => g.top + RAMP_UP * clamp((x - g.x0) / RAMP_LEN, 0, 1) ** 2;
+const rampTurn = (g, x) => Math.atan(2 * RAMP_UP / RAMP_LEN * clamp((x - g.x0) / RAMP_LEN, 0, 1));
+const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
+// The swing: a little forward, a big pull back, then one full loop and away.
+const WIND = 1.05, LOOP = 1.7;
+function swingAngle(t) {
+  if (t < 0.45) return 0.4 * ease(t / 0.45);
+  if (t < WIND) return lerp(0.4, -0.73, ease((t - 0.45) / (WIND - 0.45)));
+  const u = Math.min(1, (t - WIND) / LOOP); return -0.73 + (0.73 + Math.PI * 2 + RELEASE) * (2.25 * u * u - 1.25 * u ** 3);
+}
+export function flyPoint(g, u) { const d = g.ey - g.sy; return [lerp(g.sx, g.ex, u), g.sy + d * u + (g.vy * FLY_TIME - d) * u * (1 - u)]; }
+
 export class Level {
   // flat: an endless empty boardwalk, used behind the item shop.
   constructor(seed, flat = false) {
@@ -52,6 +69,7 @@ export class Level {
     // Powers have their own dice, so they never change the course itself.
     this.luck = rng(seed ^ 0x5bd1e995); this.nextPower = 42; this.given = 0; this.lastPower = '';
     this.id = 1; this.time = 0;
+    this.land = 0; this.gates = []; this.fate = rng(seed ^ 0x2f6e2b1);
     this.sinceMover = 0; this.sinceFork = 0; this.lastKind = '';
     this.plat(-22, 24, 0);
     this.x = 24; this.top = 0;
@@ -61,7 +79,7 @@ export class Level {
   between(a, b) { return a + (b - a) * this.rand(); }
 
   plat(x0, x1, top) {
-    const s = { id: this.id++, type: 'plat', x0, x1, top, bottom: top - 0.9, dx: 0, prevTop: top };
+    const s = { id: this.id++, type: 'plat', x0, x1, top, bottom: top - 0.9, dx: 0, prevTop: top, w: this.land % LAND_COUNT };
     this.solids.push(s); return s;
   }
   crate(x, top, size) {
@@ -82,6 +100,7 @@ export class Level {
 
   segment() {
     if (this.flat) { this.plat(this.x, this.x + 21, 0); this.x += 21; return; }
+    if (this.x >= gateAt(this.land)) { this.gate(); return; }
     const x = this.x, d = clamp((x - 115) / 1100, 0, 1), easy = x < 118;
     this.sinceMover++; this.sinceFork++;
 
@@ -102,7 +121,7 @@ export class Level {
       const x0 = x + g1;
       this.solids.push({
         id: this.id++, type: 'mover', axis, amp, period: this.between(3.4, 4.4), phase: this.rand() * 6.28,
-        bx0: x0, bx1: x0 + len, btop: this.top, x0, x1: x0 + len, top: this.top, bottom: this.top - 0.6, dx: 0, prevTop: this.top,
+        bx0: x0, bx1: x0 + len, btop: this.top, x0, x1: x0 + len, top: this.top, bottom: this.top - 0.6, dx: 0, prevTop: this.top, w: this.land % LAND_COUNT,
       });
       this.row(x0 + len / 2 - 1.35, this.top + rise * 0.3, 3);
       const g2 = this.between(1.7 + slack, Math.max(1.9 + slack, safe(rise + Math.max(dh, 0), slack) * (0.62 + 0.2 * d)));
@@ -115,6 +134,24 @@ export class Level {
     let c = 0; while (c < 1 && reach(x, c, dh) < gap + 1.1) c += 0.05;
     if (this.rand() < 0.75) this.arc(x - 0.5, this.top, Math.min(1, c + 0.1), 3, x + gap + 0.4);
     this.finish(x + gap, this.top + dh, d, easy);
+  }
+
+  // An empty run-up, then the ramp or the swing, and a long empty landing in the next world.
+  gate() {
+    const n = this.land, k = stretch(this.x), swing = n === 1 || (n > 1 && this.fate() < 0.4), top = this.top;
+    const s = this.plat(this.x + 2.2, this.x + 2.2 + (swing ? 17 : 13) * k, top), g = { id: this.id++, kind: swing ? 'swing' : 'ramp', top, x0: s.x1, x1: s.x1 + RAMP_LEN, land: n + 1 };
+    if (swing) {
+      g.hx = s.x1 + 3.2; g.hy = top + 1.6 + R; g.x1 = g.hx; g.py = g.hy + SWING_LEN;
+      g.sx = g.hx + SWING_LEN * Math.sin(RELEASE); g.sy = g.py - SWING_LEN * Math.cos(RELEASE); g.vy = 15.7; g.turn = RELEASE;
+      this.row(s.x0 + 4, top, 3); for (let i = 0; i < 3; i++) this.cheese(s.x1 - 1.6 + i * 1.4, top + 2.1 + i * 0.45);
+    } else {
+      const a = g.turn = rampTurn(g, g.x1); g.sx = g.x1 - Math.sin(a) * R; g.sy = top + RAMP_UP + Math.cos(a) * R; g.vy = 15.6;
+      this.row(s.x1 - 5.4, top, 4); for (let i = 0; i < 4; i++) this.cheese(s.x1 + 2 + i * 1.7, rampY(g, s.x1 + 2 + i * 1.7) + 1.3);
+    }
+    g.ex = g.sx + FLY_VX * FLY_TIME; g.ey = R; this.gates.push(g);
+    for (const u of [0.12, 0.18, 0.24, 0.3, 0.7, 0.76, 0.82, 0.88]) this.cheese(...flyPoint(g, u));
+    this.land++; const e = g.landing = this.plat(g.ex - 7, g.ex + 17 * k, 0);
+    this.x = e.x1; this.top = 0; this.sinceMover = this.sinceFork = 0;
   }
 
   // Adds the next long platform with whatever sits on it.
@@ -184,15 +221,15 @@ export class Level {
   prune(x) {
     const keep = (a, right) => { while (a.length && right(a[0]) < x) a.shift(); };
     keep(this.solids, (s) => s.x1 + 3); keep(this.traps, (s) => s.x + 2);
-    keep(this.forks, (s) => s.px + 8); keep(this.cheeses, (s) => s.x + 2); keep(this.powers, (s) => s.x + 2);
+    keep(this.forks, (s) => s.px + 8); keep(this.cheeses, (s) => s.x + 2); keep(this.powers, (s) => s.x + 2); keep(this.gates, (s) => s.ex - 8);
   }
 }
 
 export function newPlayer() {
-  return { x: 0, y: R, vx: speedAt(0), vy: 0, ground: null, coyote: 0, alive: true, cheese: 0, spin: 0, fx: {}, aired: false };
+  return { x: 0, y: R, vx: speedAt(0), vy: 0, ground: null, coyote: 0, alive: true, cheese: 0, spin: 0, fx: {}, aired: false, ride: null, far: 0 };
 }
 
-export function canJump(p) { return p.alive && (p.ground || p.coyote > 0 || (p.fx.double > 0 && !p.aired)); }
+export function canJump(p) { return p.alive && !p.ride && (p.ground || p.coyote > 0 || (p.fx.double > 0 && !p.aired)); }
 export function jump(p, c) {
   if (!p.ground && p.coyote <= 0) p.aired = true;   // the second jump of a double jump
   p.vy = jumpVy(c); p.vx = speedAt(p.x) + AIR_BOOST * c; p.ground = null; p.coyote = 0;
@@ -207,8 +244,40 @@ function segDist(px, py, ax, ay, bx, by) {
 }
 export function forkPoint(f, l) { return [f.px + Math.sin(f.angle) * l, f.py - Math.cos(f.angle) * l]; }
 
+// Is the player on a ramp, or holding a swing? Then the ride begins. Both are generous on purpose.
+function board(p, lvl, events) {
+  for (const g of lvl.gates) {
+    if (p.x < g.x0 - 1) break;
+    let phase = null;
+    if (g.kind === 'ramp') { if (p.x >= g.x0 && p.x < g.x1 + 3 && p.y - R > g.top - 0.6) { if (p.x >= g.x1) phase = 'fly'; else if (p.y - R <= rampY(g, p.x)) phase = 'ramp'; } }
+    else if (!p.ground && Math.abs(p.x - g.hx) < 1.5 && p.y > g.hy - 1.4 && p.y < g.hy + 7) phase = 'swing';
+    if (!phase) continue;
+    const at = phase === 'ramp' ? [p.x, rampY(g, p.x) + R] : phase === 'swing' ? [g.hx, g.hy] : flyPoint(g, 0);
+    p.ride = { gate: g, phase, t: 0, age: 0, c: p.x, v: p.vx, from: p.x, dx: p.x - at[0], dy: p.y - at[1], turn: 0 }; p.ground = null; p.coyote = 0; p.aired = false;
+    events.push({ type: phase === 'swing' ? 'grab' : 'ramp' }); return true;
+  }
+  return false;
+}
+// Ramp, swing and flight follow a fixed path, so everyone always lands safely.
+function ride(p, dt, events) {
+  const r = p.ride = { ...p.ride, t: p.ride.t + dt, age: p.ride.age + dt }, g = r.gate, x = p.x, y = p.y; let at, done = false;
+  if (r.phase === 'ramp') {
+    const v = lerp(r.v, FLY_VX, (r.c - r.from) / Math.max(0.1, g.x1 - r.from)); r.c = Math.min(g.x1, r.c + v * dt); r.turn = rampTurn(g, r.c);
+    at = [r.c - Math.sin(r.turn) * R, rampY(g, r.c) + Math.cos(r.turn) * R]; done = r.c >= g.x1;
+  } else if (r.phase === 'swing') {
+    r.turn = swingAngle(r.t); at = [g.hx + Math.sin(r.turn) * SWING_LEN, g.py - Math.cos(r.turn) * SWING_LEN]; done = r.t >= WIND + LOOP;
+  } else {
+    const u = Math.min(1, r.t / FLY_TIME); at = flyPoint(g, u); r.turn = g.turn * (1 - ease(u * 1.5)) - Math.PI * 2 * ease((u - 0.12) / 0.76);
+    if (u >= 0.5 && !r.through) { r.through = true; events.push({ type: 'world', land: g.land }); }
+    if (u >= 1) { p.ride = null; p.x = g.ex; p.y = g.ey; p.vx = FLY_VX; p.vy = 0; p.ground = g.landing; events.push({ type: 'land', impact: 14 }, { type: 'arrive' }); return; }
+  }
+  const k = 1 - ease(r.age / 0.35); p.x = at[0] + r.dx * k; p.y = at[1] + r.dy * k; p.vx = (p.x - x) / dt; p.vy = (p.y - y) / dt; p.spin -= (r.phase === 'swing' ? 1 : 9) * dt / R;
+  if (done) { r.phase = 'fly'; r.t = 0; p.vx = FLY_VX; events.push({ type: 'launch' }); }
+}
+
 // Advances the player one small step. Returns what happened.
 export function step(p, lvl, dt, events = []) {
+  if (p.ride || board(p, lvl, events)) { ride(p, dt, events); return collect(p, lvl, dt, events); }
   const base = speedAt(p.x);
   if (p.ground) {
     p.vx += (base - p.vx) * Math.min(1, dt * 6);
@@ -245,6 +314,11 @@ export function step(p, lvl, dt, events = []) {
     if (segDist(p.x, hy, tx, ty, bx, by) < HEAD_R * 0.8 + 0.42 || segDist(p.x, hy, bx, by, f.px, f.py) < HEAD_R * 0.8 + 0.15
       || segDist(p.x, p.y, tx, ty, f.px, f.py) < R * 0.9 + 0.2) { p.alive = false; events.push({ type: 'crash', kind: 'fork' }); return events; }
   }
+  return collect(p, lvl, dt, events);
+}
+
+function collect(p, lvl, dt, events) {
+  const hy = p.y + HEAD_Y; p.far = Math.max(p.far, p.x);
   for (const o of lvl.powers) {
     if (!o.taken && Math.abs(o.x - p.x) < 3 && (Math.hypot(o.x - p.x, o.y - p.y) < R + 0.5 || Math.hypot(o.x - p.x, o.y - hy) < 1.15)) { o.taken = true; events.push({ type: 'power', kind: o.kind, x: o.x, y: o.y }); }
   }

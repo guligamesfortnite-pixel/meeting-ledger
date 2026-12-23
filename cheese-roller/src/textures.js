@@ -102,8 +102,26 @@ export function mist() {
 }
 
 // One seamless strip of painted hills. R = light and shade, G = lit windows, A = shape.
-export function hills(layer) {
-  const W = 2048, H = 512, [c, g] = canvas(W, H);
+export function stripes(a, b) {
+  const [c, g] = canvas(64, 64); g.fillStyle = a; g.fillRect(0, 0, 64, 64); g.fillStyle = b;
+  for (const y of [-64, 0, 64]) { g.beginPath(); g.moveTo(0, y + 32); g.lineTo(64, y - 32); g.lineTo(64, y); g.lineTo(0, y + 64); g.fill(); }
+  return finish(c, { repeat: true });
+}
+
+// The home world, seen from the moon.
+export function planet() {
+  const [c, g] = canvas(512, 512), R = 190; g.translate(256, 256);
+  let k = g.createRadialGradient(0, 0, R * 0.9, 0, 0, 252); k.addColorStop(0, 'rgba(130,190,255,.55)'); k.addColorStop(1, 'rgba(130,190,255,0)'); g.fillStyle = k; g.fillRect(-256, -256, 512, 512);
+  g.beginPath(); g.arc(0, 0, R, 0, 7); g.clip(); k = g.createLinearGradient(-R, -R, R, R); k.addColorStop(0, '#6cc3ff'); k.addColorStop(1, '#2a6fd0'); g.fillStyle = k; g.fillRect(-R, -R, 2 * R, 2 * R);
+  const blob = (x, y, r, col) => { g.fillStyle = col; g.beginPath(); for (let i = 0; i <= 40; i++) { const a = i / 40 * 6.283, q = r * (1 + 0.22 * Math.sin(a * 3 + x) + 0.13 * Math.sin(a * 5 + y)); g.lineTo(x + Math.cos(a) * q * 1.2, y + Math.sin(a) * q); } g.fill(); };
+  blob(-70, -60, 62, '#5cbf62'); blob(-30, 40, 40, '#6cc96a'); blob(95, 10, 58, '#58b85e'); blob(60, 125, 34, '#6cc96a'); blob(70, -130, 30, '#eef8ff');
+  g.strokeStyle = 'rgba(255,255,255,.75)'; g.lineCap = 'round'; for (const [x, y, w, t] of [[-120, -10, 90, 16], [-60, 95, 120, 14], [20, -70, 110, 15], [70, 70, 80, 12]]) { g.lineWidth = t; g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + w / 2, y - 16, x + w, y); g.stroke(); }
+  k = g.createRadialGradient(-70, -80, 60, -40, -50, 300); k.addColorStop(0, 'rgba(6,8,34,0)'); k.addColorStop(0.55, 'rgba(6,8,34,.12)'); k.addColorStop(1, 'rgba(6,8,34,.92)'); g.fillStyle = k; g.fillRect(-R, -R, 2 * R, 2 * R);
+  return finish(c, {});
+}
+
+export function hills(layer, style) {
+  const K = style && layer < 2 ? 2 : 1, W = 2048, H = 512, [c, g] = canvas(W / K, H / K); g.scale(1 / K, 1 / K);
   const waves = [[1, 40, rand(0, 6)], [2, 34, rand(0, 6)], [3, 26, rand(0, 6)], [5, 12, rand(0, 6)], [9, 4, rand(0, 6)]];
   const amp = [1.5, 1.15, 0.9][layer];
   const top = (x) => 190 + waves.reduce((s, [f, a, p]) => s + Math.sin(x / W * 6.28318 * f + p) * a * amp, 0);
@@ -130,6 +148,7 @@ export function hills(layer) {
   g.restore();
   const tree = (x, y, s) => {
     for (const ox of [-W, 0, W]) {
+      if (style) { grow(x + ox, y, s, x | 0); continue; }
       g.fillStyle = grey(50); g.fillRect(x + ox - s * 0.08, y - s * 0.6, s * 0.16, s * 0.75);
       if ((x | 0) % 3 === 0) {
         for (let k = 0; k < 3; k++) { g.fillStyle = grey(62 + k * 17); g.beginPath(); const yy = y - s * (0.35 + k * 0.42), w = s * (0.5 - k * 0.11); g.moveTo(x + ox - w, yy); g.quadraticCurveTo(x + ox, yy + s * 0.1, x + ox + w, yy); g.lineTo(x + ox, yy - s * 0.75); g.fill(); }
@@ -139,13 +158,20 @@ export function hills(layer) {
       }
     }
   };
-  const size = [0, 13, 26][layer];
+  // What grows on the hills of the other worlds.
+  const grow = (x, y, s, n) => {
+    if (style === 'snow') for (let k = 0; k < 3; k++) { const yy = y - s * (0.2 + k * 0.42), w = s * (0.5 - k * 0.11); g.fillStyle = grey(70 + k * 8); g.beginPath(); g.moveTo(x - w, yy); g.lineTo(x + w, yy); g.lineTo(x, yy - s * 0.8); g.fill(); g.fillStyle = grey(225); g.beginPath(); g.moveTo(x - w * 0.55, yy - s * 0.34); g.lineTo(x + w * 0.45, yy - s * 0.42); g.lineTo(x, yy - s * 0.8); g.fill(); }
+    else if (style === 'candy') { const r = s * (0.42 + n % 3 * 0.08), h = s * (0.9 + n % 4 * 0.2); g.fillStyle = grey(235); g.fillRect(x - s * 0.05, y - h, s * 0.1, h + 6); for (let k = 0; k < 4; k++) { g.fillStyle = grey(k % 2 ? 225 : 90 + n % 3 * 30); g.beginPath(); g.arc(x, y - h - r * 0.6, r * (1 - k * 0.24), 0, 7); g.fill(); } }
+    else if (style === 'crystal') for (const [a, h] of [[-0.35, 1], [0.05, 1.7], [0.42, 1.1]]) { g.save(); g.translate(x, y + 5); g.rotate(a); const w = s * 0.17, q = s * h; for (const [side, v] of [[-1, 210], [1, 120]]) { g.fillStyle = grey(v, 1, n % 2 ? 190 : 90); g.beginPath(); g.moveTo(0, 0); g.lineTo(side * w, 0); g.lineTo(side * w, -q * 0.75); g.lineTo(0, -q); g.fill(); } g.restore(); }
+    else { g.fillStyle = grey(70); g.beginPath(); g.ellipse(x, y + s * 0.5, s * 0.75, s * 0.22, 0, 0, 7); g.fill(); g.strokeStyle = grey(225); g.lineWidth = s * 0.09; g.beginPath(); g.ellipse(x, y + s * 0.53, s * 0.78, s * 0.24, 0, 0, 3.14); g.stroke(); }
+  };
+  const size = [0, 13, 26][layer] || (style === 'crystal' ? 12 : 0);
   if (size) {
     for (let k = 0; k < (layer === 2 ? 22 : 34); k++) {
       const cx = rand(0, W), n = 1 + Math.floor(rand(0, 5));
       for (let i = 0; i < n; i++) { const x = (cx + i * size * rand(0.7, 1.1)) % W; tree(x, top(x) + rand(2, 14), size * rand(0.75, 1.3)); }
     }
-    for (let k = 0; k < (layer === 2 ? 5 : 7); k++) {
+    if (!style) for (let k = 0; k < (layer === 2 ? 5 : 7); k++) {
       const x = rand(120, W - 120), y = top(x) + size * 0.8, s = size * 1.1;
       g.fillStyle = grey(205); g.fillRect(x - s * 0.6, y - s * 0.8, s * 1.2, s * 0.95);
       g.fillStyle = grey(78); g.beginPath(); g.moveTo(x - s * 0.8, y - s * 0.75); g.lineTo(x, y - s * 1.55); g.lineTo(x + s * 0.8, y - s * 0.75); g.fill();

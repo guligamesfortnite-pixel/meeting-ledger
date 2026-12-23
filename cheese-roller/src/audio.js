@@ -5,7 +5,7 @@ const SCALE = [65, 67, 69, 72, 74, 77, 79, 81, 84];
 const EIGHTH = 60 / 92 / 2;   // eighth notes
 
 export class Sound {
-  constructor(muted) { this.muted = muted; this.night = 0; this.pace = 1; this.ctx = null; this.playing = false; }
+  constructor(muted) { this.muted = muted; this.night = 0; this.pace = 1; this.ctx = null; this.playing = false; this.key = 0; }
 
   // Browsers only allow sound after a key press or tap.
   start() {
@@ -49,15 +49,15 @@ export class Sound {
     const c = this.ctx; if (c.state !== 'running') return; const BEAT = EIGHTH / this.pace;
     if (this.next < c.currentTime - 0.3) this.next = c.currentTime + 0.05;   // after a sleeping tab
     while (this.next < c.currentTime + 0.2) {
-      const t = this.next, i = this.stepN++, s = i % 8, chord = CHORDS[Math.floor(i / 8) % CHORDS.length], calm = this.night > 0.5 || !this.playing;
-      if (s === 0) for (const n of chord) { this.note(t, hz(n + 12), BEAT * 9.5, { type: 'triangle', vol: 0.035, attack: 0.5, cut: 1300 }); this.note(t, hz(n + 12) * 1.004, BEAT * 9.5, { vol: 0.035, attack: 0.7 }); }
-      if (s === 0 || (s === 5 && !calm)) this.note(t, hz(chord[0] - 12 + (s ? 7 : 0)), BEAT * 3.2, { type: 'triangle', vol: 0.2, cut: 500 });
+      const t = this.next, i = this.stepN++, s = i % 8, chord = CHORDS[Math.floor(i / 8) % CHORDS.length], K = this.key, calm = this.night > 0.5 || !this.playing;
+      if (s === 0) for (const n of chord) { this.note(t, hz(n + K + 12), BEAT * 9.5, { type: 'triangle', vol: 0.035, attack: 0.5, cut: 1300 }); this.note(t, hz(n + K + 12) * 1.004, BEAT * 9.5, { vol: 0.035, attack: 0.7 }); }
+      if (s === 0 || (s === 5 && !calm)) this.note(t, hz(chord[0] + (K > 4 ? K - 12 : K) - 12 + (s ? 7 : 0)), BEAT * 3.2, { type: 'triangle', vol: 0.2, cut: 500 });
       const chance = calm ? [0.7, 0, 0.35, 0, 0.5, 0, 0.3, 0][s] : [0.95, 0.25, 0.7, 0.4, 0.8, 0.3, 0.7, 0.35][s];
       if (Math.random() < chance) {
         this.last = Math.max(0, Math.min(8, this.last + Math.floor(Math.random() * 5) - 2));
         let n = SCALE[this.last];
         if (s % 4 === 0) n = SCALE.reduce((b, k) => (chord.some((q) => (q - k) % 12 === 0) && Math.abs(k - n) < Math.abs(b - n) ? k : b), 99); if (n === 99) n = SCALE[this.last];
-        this.pluck(t + (s % 2) * BEAT * 0.12, n, 0.13);
+        this.pluck(t + (s % 2) * BEAT * 0.12, n + K, 0.13);
       }
       if (!calm) { if (s % 2) this.hiss(t + BEAT * 0.12, 0.05, 6500, 0.028, 'highpass', this.music); if (s === 2 || s === 6) this.hiss(t, 0.08, 1900, 0.05, 'bandpass', this.music); if (s % 4 === 0) this.note(t, 120, 0.16, { slide: 48, vol: 0.2 }); }
       this.next += BEAT;
@@ -81,6 +81,10 @@ export class Sound {
     if (name === 'best') [72, 77, 81, 84].forEach((n, i) => { this.note(t + 0.15 + i * 0.11, hz(n), 0.7, { vol: 0.14, to }); });
     if (name === 'good') [72, 76, 79, 84, 88].forEach((n, i) => this.pluck(t + i * 0.055, n, 0.15));
     if (name === 'bad') { this.note(t, 420, 0.5, { type: 'sawtooth', slide: 95, vol: 0.06, to }); this.note(t + 0.07, 300, 0.55, { type: 'triangle', slide: 70, vol: 0.14, to }); }
+    if (name === 'ramp') { this.note(t, 160, 0.85, { type: 'sawtooth', slide: 760, vol: 0.07, to, cut: 1800 }); this.hiss(t, 0.85, 300, 0.2, 'bandpass', to, 2600); }
+    if (name === 'launch') { this.hiss(t, 1.1, 700, 0.4, 'bandpass', to, 4200); this.note(t, 300, 0.7, { slide: 1500, vol: 0.16, to }); [72, 76, 79, 84].forEach((n, i) => this.pluck(t + 0.05 + i * 0.06, n + this.key, 0.14)); }
+    if (name === 'grab') { this.note(t, 190, 0.14, { type: 'triangle', slide: 120, vol: 0.3, to }); this.note(t + 0.05, 620, 0.35, { slide: 420, vol: 0.09, to }); this.hiss(t + 1.05, 1.6, 260, 0.3, 'bandpass', to, 2400); }
+    if (name === 'warp') { [60, 67, 72, 76, 79, 84, 88, 91].forEach((n, i) => this.pluck(t + i * 0.05, n + this.key, 0.13)); this.hiss(t, 1.4, 5200, 0.2, 'bandpass', to, 500); this.note(t, 90, 1.1, { slide: 45, vol: 0.3, to }); }
     if (name === 'fade') this.note(t, 520, 0.22, { slide: 300, vol: 0.06, to });
     if (name === 'pick') this.pluck(t, 76, 0.12);
     if (name === 'buy') { [77, 81, 84, 89].forEach((n, i) => this.pluck(t + i * 0.08, n, 0.15)); for (let i = 0; i < 6; i++) this.note(t + 0.3 + i * 0.05, 2600 + Math.random() * 2200, 0.16, { vol: 0.035, to }); }

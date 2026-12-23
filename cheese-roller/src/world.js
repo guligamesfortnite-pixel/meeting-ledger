@@ -3,7 +3,8 @@ import * as THREE from 'three';
 import { badge } from './powers.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as tex from './textures.js';
-import { FORK_LEN, clamp } from './logic.js';
+import { FORK_LEN, SWING_LEN, RAMP_LEN, RAMP_UP, R, clamp, rampY, flyPoint } from './logic.js';
+import { Lands, LANDS } from './lands.js';
 import { wedgeGeometry } from './character.js';
 
 const DEPTH = 3.3;
@@ -47,7 +48,8 @@ export function makeMaterials() {
     lamp: new S({ color: '#ffe2a0', emissive: '#ffae42', emissiveIntensity: 0.3, roughness: 0.4 }),
   };
   m.flags = ['#ef6a5b', '#ffd15c', '#5fb8b0', '#f6a6b2'].map((c) => new S({ color: c, roughness: 0.9, side: THREE.DoubleSide }));
-  const dry = new Map([m.plank, m.beam, m.crate, m.crateFrame, m.trapWood].map((w) => [w, w.color.clone()]));
+  m.lands = new Lands(m);
+  const dry = new Map([m.plank, m.beam, m.crate, m.crateFrame, m.trapWood, ...m.lands.woods].map((w) => [w, w.color.clone()]));
   // Rain darkens the wood and gives it a glossy film of water.
   m.setWeather = (wet, night) => {
     for (const [w, c] of dry) { w.color.copy(c).multiplyScalar(1 - 0.42 * wet); w.roughness = 0.72 - 0.44 * wet; w.clearcoat = wet; w.envMapIntensity = 1 + wet * 0.9; w.bumpScale = 1.6 - wet * 0.8; }
@@ -66,20 +68,20 @@ export class World {
       ball: new THREE.SphereGeometry(1, 20, 14), box: new RoundedBoxGeometry(1, 1, 1, 3, 0.06), flag: new THREE.BufferGeometry(),
     };
     this.g.flag.setAttribute('position', new THREE.Float32BufferAttribute([-0.15, 0, 0, 0.15, 0, 0, 0, -0.32, 0], 3)); this.g.flag.computeVertexNormals();
-    this.shared = new Set(Object.values(this.g)); this.badges = {}; this.hide = 0;
+    this.shared = new Set(Object.values(this.g)); this.badges = {}; this.hide = 0; this.ride = null; this.lands = mats.lands;
   }
 
   setLevel(level) { for (const [id, v] of this.views) this.drop(id, v); this.level = level; }
   drop(id, v) {
     this.scene.remove(v.obj); this.views.delete(id);
-    v.obj.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.isSprite && !this.shared.has(o.geometry)) o.geometry.dispose(); });
+    v.obj.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.isSprite && !this.shared.has(o.geometry) && !o.geometry.userData.keep) o.geometry.dispose(); if (o.userData.own) o.material.dispose(); });
   }
 
   sync() {
     const L = this.level, alive = new Set();
     const need = (list, make) => { for (const o of list) { alive.add(o.id); if (!this.views.has(o.id)) { const v = { obj: make(o), data: o }; this.views.set(o.id, v); this.scene.add(v.obj); } } };
     need(L.solids, (s) => (s.type === 'crate' ? this.crate(s) : this.platform(s)));
-    need(L.traps, (t) => this.trap(t)); need(L.forks, (f) => this.fork(f)); need(L.cheeses, (c) => this.pickup(c)); need(L.powers, (p) => this.power(p));
+    need(L.traps, (t) => this.trap(t)); need(L.forks, (f) => this.fork(f)); need(L.cheeses, (c) => this.pickup(c)); need(L.powers, (p) => this.power(p)); need(L.gates, (g) => this.gate(g));
     for (const [id, v] of this.views) if (!alive.has(id)) this.drop(id, v);
   }
 
@@ -88,9 +90,9 @@ export class World {
   }
 
   platform(s) {
-    const g = new THREE.Group(), len = s.x1 - s.x0, n = Math.max(3, Math.round(len / 0.78)), w = len / n, m = this.m;
+    const g = new THREE.Group(), len = s.x1 - s.x0, n = Math.max(3, Math.round(len / 0.78)), w = len / n, m = this.m, L = this.lands.of[s.w];
     const mat4 = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), col = new THREE.Color();
-    const planks = new THREE.InstancedMesh(this.g.plank, m.plank, n), nails = new THREE.InstancedMesh(this.g.nail, m.nail, n * 2);
+    const planks = new THREE.InstancedMesh(this.g.plank, L.plank, n), nails = new THREE.InstancedMesh(this.g.nail, m.nail, n * 2);
     for (let i = 0; i < n; i++) {
       const x = (i + 0.5) * w, r = Math.random(), z = (Math.random() - 0.5) * 0.16;
       e.set(0, (Math.random() - 0.5) * 0.02 + (r > 0.5 ? Math.PI : 0), (Math.random() - 0.5) * 0.014);
@@ -100,7 +102,8 @@ export class World {
       for (const [k, nz] of [[0, 1.2], [1, -1.2]]) nails.setMatrixAt(i * 2 + k, mat4.makeTranslation(x, -0.008, nz));
     }
     planks.castShadow = planks.receiveShadow = true; g.add(planks, nails);
-    for (const z of [1.2, -1.2]) g.add(this.mesh(new RoundedBoxGeometry(len - 0.4, 0.34, 0.32, 2, 0.08), m.beam, [len / 2, -0.47, z]));
+    for (const z of [1.2, -1.2]) g.add(this.mesh(new RoundedBoxGeometry(len - 0.4, 0.34, 0.32, 2, 0.08), L.beam, [len / 2, -0.47, z]));
+    this.lands.dress(g, len, s.w, s.type === 'mover');
 
     if (s.type === 'mover') {
       // Moving platforms ride on a fluffy cloud.
@@ -112,29 +115,29 @@ export class World {
       for (const x of [0.18, len - 0.18]) g.add(this.mesh(this.g.ball, m.lamp, [x, -0.3, 1.72], [0.1, 0.1, 0.1], false));
     } else {
       const gap = Math.max(1, Math.round(len / 7));
-      for (let i = 0; i <= gap; i++) for (const z of [1.2, -1.2]) { const p = this.mesh(this.g.stilt, m.stilt, [0.8 + (len - 1.6) * i / gap, -7, z], null, false); p.receiveShadow = false; g.add(p); }
-      this.railing(g, len);
+      if (L.stilt) for (let i = 0; i <= gap; i++) for (const z of [1.2, -1.2]) { const p = this.mesh(this.g.stilt, L.stilt, [0.8 + (len - 1.6) * i / gap, -7, z], null, false); p.receiveShadow = false; g.add(p); }
+      this.railing(g, len, L);
     }
     g.position.set(s.x0, s.top, 0);
     return g;
   }
 
   // Posts, rope and little flags along the back edge. Only decoration: nothing here can be hit.
-  railing(g, len) {
-    const m = this.m, z = -1.45, count = Math.max(2, Math.round(len / 4.2) + 1), xs = [];
+  railing(g, len, m) {
+    const z = -1.45, count = Math.max(2, Math.round(len / 4.2) + 1), xs = [];
     for (let i = 0; i < count; i++) xs.push(0.35 + (len - 0.7) * i / (count - 1));
     const lampAt = Math.floor(Math.random() * 2);
     xs.forEach((x, i) => {
-      g.add(this.mesh(this.g.post, m.beam, [x, 0.5, z]));
+      g.add(this.mesh(this.g.post, m.post, [x, 0.5, z]));
       const lamp = i % 2 === lampAt;
-      g.add(this.mesh(this.g.ball, lamp ? m.lamp : m.beam, [x, lamp ? 1.26 : 1.15, z], lamp ? [0.17, 0.19, 0.17] : [0.12, 0.1, 0.12], !lamp));
+      g.add(this.mesh(this.g.ball, lamp ? m.lamp : m.post, [x, lamp ? 1.26 : 1.15, z], lamp ? [0.17, 0.19, 0.17] : [0.12, 0.1, 0.12], !lamp));
       if (!i) return;
       const a = xs[i - 1], b = x, sag = 0.34, pts = [];
       for (let k = 0; k <= 12; k++) { const f = k / 12; pts.push(new THREE.Vector3(a + (b - a) * f, 1.0 - sag * 4 * f * (1 - f), z)); }
       g.add(this.mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.026, 5), m.rope, [0, 0, 0]));
       for (let k = 1; k < 6; k++) {
-        const f = k / 6, fl = this.mesh(this.g.flag, m.flags[(k + i) % 4], [a + (b - a) * f, 0.99 - sag * 4 * f * (1 - f), z + 0.03]);
-        fl.userData.flag = k + i * 2; g.add(fl);
+        const f = k / 6, fl = this.mesh(m.bulbs ? this.g.ball : this.g.flag, m.flags[(k + i) % 4], [a + (b - a) * f, (m.bulbs ? 0.93 : 0.99) - sag * 4 * f * (1 - f), z + 0.03], m.bulbs ? [0.075, 0.095, 0.075] : null, !m.bulbs);
+        if (!m.bulbs) fl.userData.flag = k + i * 2; g.add(fl);
       }
     });
   }
@@ -188,6 +191,35 @@ export class World {
     const o = this.mesh(this.g.wedge, this.m.pickup, [c.x, c.y, 0], [1.12, 1.12, 1.12]); o.userData.phase = c.x; return o;
   }
 
+  // A milestone: a ramp or a swing, and the portal it throws the mouse through.
+  gate(d) {
+    const g = new THREE.Group(), m = this.m, L = this.lands.of[(d.land - 1) % LANDS.length], next = LANDS[d.land % LANDS.length], glow = new THREE.Color(next.glow);
+    const own = (o) => { o.userData.own = true; return o; }, bright = (k) => new THREE.MeshBasicMaterial({ color: glow.clone().multiplyScalar(k), fog: false });
+    if (d.kind === 'ramp') {
+      const side = new THREE.Shape(); side.moveTo(0, -0.62); side.lineTo(RAMP_LEN, -0.62); for (let i = 24; i >= 0; i--) side.lineTo(RAMP_LEN * i / 24, RAMP_UP * (i / 24) ** 2 - 0.12);
+      const body = this.mesh(new THREE.ExtrudeGeometry(side, { depth: 2.5, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3 }), L.body, [d.x0, d.top, -1.25]); g.add(body);
+      let arc = 0; const pts = Array.from({ length: 91 }, (_, i) => { const x = RAMP_LEN * i / 90, y = RAMP_UP * (i / 90) ** 2; if (i) arc += Math.hypot(RAMP_LEN / 90, y - RAMP_UP * ((i - 1) / 90) ** 2); return [x, y, Math.atan(2 * RAMP_UP / RAMP_LEN * i / 90), arc]; });
+      const n = Math.round(arc / 0.5), planks = new THREE.InstancedMesh(this.g.plank, L.plank, n), M = new THREE.Matrix4(), Q = new THREE.Quaternion(), Z = new THREE.Vector3(0, 0, 1);
+      for (let i = 0; i < n; i++) { const p = pts.find((k) => k[3] >= arc * (i + 0.5) / n); M.compose(new THREE.Vector3(p[0] + Math.sin(p[2]) * 0.08, p[1] - Math.cos(p[2]) * 0.08, 0), Q.setFromAxisAngle(Z, p[2]), new THREE.Vector3(arc / n - 0.03, 0.5, 1)); planks.setMatrixAt(i, M); planks.setColorAt(i, new THREE.Color().setScalar(i % 2 ? 1 : 0.8)); }
+      planks.castShadow = planks.receiveShadow = true; const deck = new THREE.Group(); deck.position.set(d.x0, d.top, 0); deck.add(planks); g.add(deck);
+      const arrow = new THREE.Shape([[-0.42, -0.42], [0, -0.42], [0.42, 0], [0, 0.42], [-0.42, 0.42], [0, 0]].map((p) => new THREE.Vector2(...p))), geo = new THREE.ShapeGeometry(arrow); g.userData.arrows = [];
+      for (let i = 0; i < 4; i++) { const x = 3.9 + i * 1.35, y = RAMP_UP * (x / RAMP_LEN) ** 2, a = new THREE.Mesh(geo, bright(1)); a.position.set(d.x0 + x + 0.15, d.top + y - 0.85 - i * 0.1, 1.33); a.rotation.z = Math.atan(2 * RAMP_UP / RAMP_LEN * x / RAMP_LEN); a.scale.setScalar(0.72 + i * 0.13); g.add(own(a)); g.userData.arrows.push(a.material); }
+      if (L.stilt) for (const x of [1, 4.5, 8]) for (const z of [0.9, -0.9]) { const s = this.mesh(this.g.stilt, L.stilt, [d.x0 + x, d.top - 6.9, z], null, false); s.receiveShadow = false; g.add(s); }
+    } else {
+      // A swing hanging from a golden star.
+      const swing = new THREE.Group(), pts = Array.from({ length: 10 }, (_, i) => { const a = i / 10 * Math.PI * 2 + Math.PI / 2, r = i % 2 ? 0.52 : 1.1; return new THREE.Vector2(Math.cos(a) * r, Math.sin(a) * r); });
+      const star = this.mesh(new THREE.ExtrudeGeometry(new THREE.Shape(pts), { depth: 0.24, bevelEnabled: true, bevelSize: 0.14, bevelThickness: 0.14, bevelSegments: 6 }), m.lamp, [d.hx, d.py, -0.95], null, false), low = SWING_LEN + R;
+      for (const z of [0.66, -0.66]) { const r = this.mesh(new THREE.CylinderGeometry(0.045, 0.045, low, 10), m.rope, [0, -low / 2, z]); swing.add(r); for (let i = 1; i < 8; i++) swing.add(own(new THREE.Mesh(this.g.ball, bright(1.1)))); swing.children.slice(-7).forEach((b, i) => { b.position.set(0, -low * (i + 1) / 8, z); b.scale.setScalar(0.085); }); }
+      swing.add(this.mesh(this.g.box, m.red, [0, -low - 0.09, 0], [2.1, 0.18, 1.7]), this.mesh(this.g.box, m.lamp, [0, -low - 0.09, 0.86], [2.0, 0.08, 0.06], false), this.mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.7, 16).rotateX(Math.PI / 2), m.metal, [0, 0, 0]));
+      swing.position.set(d.hx, d.py, 0); g.add(star, swing); g.userData.swinging = swing; g.userData.star = star;
+    }
+    const [px, py] = flyPoint(d, 0.5), portal = new THREE.Group(); portal.position.set(px, py, 0); portal.rotation.y = 0.95;
+    portal.add(own(new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.2, 20, 90), bright(1.5))), own(new THREE.Mesh(new THREE.TorusGeometry(3.75, 0.07, 12, 90), bright(1.1))));
+    const swirl = own(new THREE.Mesh(new THREE.CircleGeometry(3.3, 64), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, col: { value: glow } }, vertexShader: 'varying vec2 v; void main(){ v = position.xy / 3.3; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: 'uniform float t; uniform vec3 col; varying vec2 v; void main(){ float r = length(v), a = atan(v.y, v.x), s = .5 + .5 * sin(a * 3. + r * 9. - t * 4.), k = .5 + .5 * sin(a * 5. - r * 14. + t * 3.); vec3 c = mix(col * .55, vec3(1.25), pow(1. - r, 2.) * .8 + s * k * .35); gl_FragColor = vec4(c * (.8 + .5 * s), smoothstep(1., .8, r) * (.55 + .4 * s)); }' })));
+    swirl.renderOrder = 38; portal.add(swirl); g.add(portal); g.userData.portal = portal; g.userData.swirl = swirl; g.userData.gate = d; return g;
+  }
+
   power(p) {
     const g = new THREE.Group(), m = this.badges[p.kind] ??= new THREE.SpriteMaterial({ map: Object.assign(new THREE.CanvasTexture(badge(p.kind)), { colorSpace: THREE.SRGBColorSpace, anisotropy: 8 }), transparent: true, alphaTest: 0.02 });
     const s = new THREE.Sprite(m); s.scale.setScalar(1.55); g.add(s); g.userData.power = s;
@@ -198,6 +230,13 @@ export class World {
   update(dt, t, wind) {
     for (const v of this.views.values()) {
       const d = v.data, o = v.obj;
+      if (o.userData.gate) {
+        const u = o.userData, r = this.ride?.gate === d ? this.ride : null; u.swirl.material.uniforms.t.value = t; u.portal.children[1].scale.setScalar(1 + Math.sin(t * 3) * 0.03);
+        u.arrows?.forEach((a, i) => { a.color.set(LANDS[d.land % LANDS.length].glow).multiplyScalar(0.55 + 1.3 * Math.max(0, Math.sin(t * 7 - i * 1.1))); });
+        if (u.swinging) { u.star.rotation.z = Math.sin(t * 1.2) * 0.12; if (r?.phase === 'swing') { v.free = 0; u.swinging.rotation.z = r.turn; } else { v.free = (v.free ?? 9) + dt; u.swinging.rotation.z = Math.sin(t * 1.6) * 0.05 + 0.84 * Math.exp(-v.free * 0.9) * Math.cos(v.free * 2.3); } }
+        continue;
+      }
+      if (d.type === 'plat' && d.w) for (const c of o.children) if (c.userData.bob !== undefined) c.position.y = c.userData.bob + Math.sin(t * 0.8 + c.position.x + d.x0) * 0.16;
       if (d.type === 'mover') { o.position.x = d.x0; o.position.y = d.top; }
       else if (o.userData.swing) o.userData.swing.rotation.z = d.angle;
       else if (o.userData.arm) { const a = o.userData.arm; a.rotation.z = d.snapped ? Math.min(Math.PI * 0.96, a.rotation.z + dt * 32) : 0.42 + Math.sin(t * 3 + d.x) * 0.05; }
