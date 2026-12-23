@@ -1,12 +1,16 @@
 // Proves every course can be finished: a robot player looks ahead and searches for jumps.
 // It also checks that the first 20 seconds can be cleared with nothing but quick taps.
 import { Level, newPlayer, step, jump, speedAt } from '../src/logic.js';
+import { challenge } from '../src/daily.js';
 import { DT, HORIZON, advance, plan } from './robot.mjs';
 
-const seeds = Number(process.argv[2]) || 25, metres = Number(process.argv[3]) || 1600;
+const seeds = Number(process.argv[2] ?? 25), metres = Number(process.argv[3]) || 1600;
+const days = Number(process.argv[4] ?? 30), skip = Number(process.argv[5]) || 0;
+// Random courses, then the daily challenges from today on.
+const courses = [...Array.from({ length: seeds }, (_, i) => [`seed ${i + 1}`, (i + 1) * 7919]), ...Array.from({ length: days }, (_, i) => { const c = challenge(new Date(Date.now() + (i + skip) * 864e5)); return [c.day, c.seed]; })];
 let failed = 0; const seen = { crate: 0, mover: 0, plat: 0, trap: 0, fork: 0 };
-for (let seed = 1; seed <= seeds; seed++) {
-  const lvl = new Level(seed * 7919);
+for (const [name, seed] of courses) {
+  const lvl = new Level(seed);
   let s = { p: newPlayer(), t: 0 }; s.p.ground = lvl.solids[0];
   const counted = new Set();
   while (s.p.x < metres) {
@@ -15,7 +19,7 @@ for (let seed = 1; seed <= seeds; seed++) {
     for (const o of lvl.traps) if (!counted.has(o.id)) { counted.add(o.id); seen.trap++; }
     for (const o of lvl.forks) if (!counted.has(o.id)) { counted.add(o.id); seen.fork++; }
     const path = plan(lvl, s, s.p.x + HORIZON);
-    if (!path) { console.log(`seed ${seed}: stuck near ${s.p.x.toFixed(0)} m`); failed++; break; }
+    if (!path) { console.log(`${name}: stuck near ${s.p.x.toFixed(0)} m`); failed++; break; }
     for (const a of path.slice(0, 12)) s = advance(lvl, s, a);
   }
 }
@@ -32,7 +36,7 @@ for (let seed = 1; seed <= 200; seed++) {
   }
   if (!p.alive) easyFails++;
 }
-console.log(`courses finished: ${seeds - failed}/${seeds} (${metres} m each)`);
+console.log(`courses finished: ${courses.length - failed}/${courses.length} (${metres} m each, ${days} of them daily challenges)`);
 console.log(`obstacles met:`, seen);
 console.log(`first 20 s cleared with quick taps: ${200 - easyFails}/200`);
 console.log(`speed: start ${speedAt(0).toFixed(1)}, at ${metres} m ${speedAt(metres).toFixed(1)}`);

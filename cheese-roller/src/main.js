@@ -13,7 +13,8 @@ import { Weather, israelTime } from './weather.js';
 import { Sound } from './audio.js';
 import { UI } from './ui.js';
 import { Trail } from './trail.js';
-import { Shop } from './shop.js';
+import { Shop, WEDGE } from './shop.js';
+import { challenge, timeLeft } from './daily.js';
 import { thumbnail } from './thumbs.js';
 
 const store = {
@@ -55,18 +56,33 @@ let level, player, state = 'title', runTime = 0, endTime = 0, best = store.get('
 let holding = false, charge = 0, buffered = null, timeScale = 1, shake = 0, whoosh = 0, lastDeath = '', time = 0;
 const cam = { x: 0, y: 0, zoom: 1 };
 
+// The daily challenge. today is set while one is being played; its record starts fresh every day.
+let today = null, record = { day: '', best: 0, won: false }, bonus = 0;
+const show = (s) => ui.state(today ? `${s} today` : s);
+function loadRecord() { const r = store.get('daily', null); record = r?.day === today.day ? { day: r.day, best: Number(r.best) || 0, won: !!r.won } : { day: today.day, best: 0, won: false }; }
+function openDaily() {
+  sound.start(); if (state !== 'title' && state !== 'over') return;
+  newRun(false); today = challenge(); loadRecord(); ui.daily(today, record, timeLeft(), WEDGE); ui.state('title today daily'); sound.play('pick');
+}
+function recordDaily(s) {
+  if (s > record.best) record.best = s;
+  if (!record.won && s >= today.goal) { record.won = true; bonus = today.bonus; shop.earn(bonus); ui.toast(`Challenge beaten! +${bonus} cheese`); sound.play('best'); hero.impulse(4); }
+  store.set('daily', record);
+}
+
 function newRun(playing) {
-  level = new Level((Math.random() * 2 ** 31) | 0); player = newPlayer(); player.ground = level.solids[0];
+  bonus = 0; if (!playing) today = null; else if (today) { today = challenge(); loadRecord(); ui.text('goal', String(today.goal)); }
+  level = new Level(today ? today.seed : (Math.random() * 2 ** 31) | 0); player = newPlayer(); player.ground = level.solids[0];
   shop.close(); trail.clear(); hero.lookY = -0.72; faster = 1; runTime = 0; charge = 0; buffered = null; holding = false; timeScale = 1; streak = 0; bestAtStart = best;
   world.setLevel(level); world.sync(); hero.reset(); sound.playing = playing;
-  state = playing ? 'play' : 'title'; ui.state(state); cam.y = 0;
+  state = playing ? 'play' : 'title'; show(state); if (today) ui.toast(`Daily goal: ${today.goal}`); cam.y = 0;
   if (playing) { cam.x = Math.min(cam.x, 3); hero.impulse(-2); }
 }
 function openShop() {
   sound.start(); if (state === 'shop' || state === 'play' || state === 'dead') return;
   const x = player.x; level = new Level(7, true); player = newPlayer(); player.ground = level.solids[0]; holding = false; timeScale = 1;
   world.setLevel(level); world.sync(); hero.reset(); trail.clear(); cam.x -= x; cam.y = 0; cam.ground = 0; if (Math.abs(cam.x) > 8) cam.x = 0; cam.off = cam.x; sound.playing = false;
-  state = 'shop'; ui.state('shop'); sound.play('pick'); shop.open();
+  state = 'shop'; show('shop'); sound.play('pick'); shop.open();
 }
 const score = () => Math.floor(Math.max(0, player.x)) + player.cheese * 10;
 
@@ -93,11 +109,13 @@ function die(kind) {
   if (kind === 'fall') sound.play('whee');
   else { hero.startTumble(); hero.impulse(-5); timeScale = 0.25; shake = 0.5; dust.burst(player.x + 0.6, player.y); sound.play(kind === 'trap' ? 'snap' : kind === 'fork' ? 'clang' : 'bonk'); }
   const s = score(); if (s > best) { best = s; store.set('best', best); }
-  shop.earn(player.cheese);
+  shop.earn(player.cheese); dayBest = record.best; if (today) recordDaily(s);
 }
+let dayBest = 0;
 function showOver() {
-  state = 'over'; const s = score(), record = s > bestAtStart && bestAtStart > 0, [title, tip] = WHY[lastDeath];
-  ui.over({ title, score: s, detail: record ? 'New best score!' : tip, earned: player.cheese }); ui.state('over'); sound.play(record ? 'best' : 'over');
+  state = 'over'; const s = score(), top = s > bestAtStart && bestAtStart > 0, [title, tip] = WHY[lastDeath]; let detail = top ? 'New best score!' : tip;
+  if (today) { ui.text('oday', `Daily challenge, ${today.label}`); detail = bonus ? `You beat today\u2019s goal! +${bonus} bonus cheese.` : !record.won ? `${today.goal - s} more to beat today\u2019s goal.` : s > dayBest ? 'Your best score today!' : `Your best today is ${record.best}.`; }
+  ui.over({ title, score: s, detail, earned: player.cheese + bonus }); show('over'); sound.play(top || bonus ? 'best' : 'over');
 }
 
 function showWeather() { ui.weather(israelTime(), weather.target(), weather.forced); }
@@ -106,18 +124,26 @@ function showWeather() { ui.weather(israelTime(), weather.target(), weather.forc
 const onButton = () => state !== 'play' && document.activeElement?.matches('button:focus-visible') && !document.activeElement.dataset.roll;
 addEventListener('keydown', (e) => {
   if (e.code === 'Space' && onButton()) return;
-  if (e.code === 'Escape' && state === 'shop') { newRun(false); return; }
+  if (e.code === 'Escape' && (state === 'shop' || (state === 'title' && today))) { newRun(false); return; }
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(); }
   else if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   else if (/^(Digit|Numpad)[0-6]$/.test(e.code)) weather.force(Number(e.code.at(-1)));
   else if (e.code === 'KeyM') toggleMute();
 });
 addEventListener('keyup', (e) => { if (e.code === 'Space' && !onButton()) { e.preventDefault(); release(); } });
-addEventListener('pointerdown', (e) => { if ((e.target.closest('button, .panel') && !e.target.closest('[data-roll]')) || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); press(); });
+addEventListener('pointerdown', (e) => { if ((e.target.closest('button, .panel, #daily') && !e.target.closest('[data-roll]')) || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); press(); });
 addEventListener('pointerup', release); addEventListener('pointercancel', release); addEventListener('blur', () => { holding = false; charge = 0; });
 addEventListener('contextmenu', (e) => e.preventDefault());
 function toggleMute() { sound.start(); sound.setMuted(!sound.muted); store.set('muted', sound.muted); ui.muted(sound.muted); }
 for (const b of document.querySelectorAll('[data-shop]')) b.addEventListener('click', openShop);
+for (const b of document.querySelectorAll('[data-daily]')) b.addEventListener('click', openDaily);
+document.getElementById('dback').addEventListener('click', () => { if (state === 'title') newRun(false); });
+document.getElementById('free').addEventListener('click', () => { if (state !== 'over') return; today = null; newRun(true); cam.x = player.x + 3; });
+document.getElementById('share').addEventListener('click', async (e) => {
+  const b = e.currentTarget, text = `Cheese Roller daily challenge, ${today.label}: I scored ${record.best}! Can you beat me? ${location.origin}${location.pathname}#daily`;
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Copied!'; } catch { b.textContent = 'Copying is blocked'; }
+  setTimeout(() => { b.textContent = 'Copy my score'; }, 2000);
+});
 // A mouse or touch click must not leave a button holding on to the space bar.
 addEventListener('click', (e) => { if (e.detail) document.activeElement?.blur(); });
 document.getElementById('mute').addEventListener('click', (e) => { toggleMute(); if (e.detail) e.currentTarget.blur(); });
@@ -222,14 +248,15 @@ function tick(real) {
   dust.update(dt, renderer.domElement.height * 1.55);
   bloom.strength = lerp(0.3, 0.62, sky.night) + sky.u.uGold.value * sky.u.uSunVis.value * 0.12;
 
-  ui.score(score(), player.cheese, Math.max(best, score()));
+  if (today && state === 'play' && !record.won && score() >= today.goal) recordDaily(score());
+  ui.score(score(), player.cheese, Math.max(today ? record.best : best, score()));
   v3.set(player.x, player.y + R + 2.15, 0).project(camera); ui.charge(holding && state === 'play', charge, (v3.x * 0.5 + 0.5) * innerWidth, (0.5 - v3.y * 0.5) * innerHeight);
   sound.night = sky.night; sound.ambience({ rain: sky.s.rain, wind: sky.s.wind, rolling: grounded && state === 'play' ? 1 : 0 });
-  if ((clockT -= real) < 0) { clockT = 1; showWeather(); }
+  if ((clockT -= real) < 0) { clockT = 1; showWeather(); if (today && state === 'title') { today = challenge(); loadRecord(); ui.daily(today, record, timeLeft(), WEDGE); } }
 }
 // The sky sets the fog first; the camera then shifts it by its own distance.
 function moveCameraAfterSky(real) { sky.update(real, time, camera, player.alive ? player : { x: player.x, y: cam.y }, renderer.domElement.height * 1.55); moveCamera(real); }
 
-ui.muted(sound.muted); newRun(false); cam.x = player.x - (innerWidth > innerHeight ? 2.15 : 0);
-if (location.hash === '#debug') window.cheeseRoller = { get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, tuneDetail, hero, get time() { return runTime; }, shop, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
+ui.muted(sound.muted); newRun(false); if (location.hash === '#daily') openDaily(); cam.x = player.x - (innerWidth > innerHeight ? 2.15 : 0);
+if (location.hash === '#debug') window.cheeseRoller = { get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, tuneDetail, hero, get time() { return runTime; }, get today() { return today; }, get record() { return record; }, shop, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
 requestAnimationFrame(frame);

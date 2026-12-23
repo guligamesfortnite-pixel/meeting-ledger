@@ -17,6 +17,10 @@ The game opens in your browser (or go to http://localhost:5173).
 - **M**: sound on or off.
 - The longer you roll, the faster the cheese gets.
 
+## Daily challenge
+
+One course a day, the same for everyone, changing at midnight in Israel. Beat the goal score for a one-time cheese bonus, and copy your score to send to friends. A link ending in `#daily` opens it directly.
+
 ## Item shop
 
 Cheese you collect is saved and buys skins, from the start screen or after a run. Tap anything to try it on.
@@ -30,4 +34,4 @@ To add or reprice an item, edit the lists in `src/skins.js` (cheeses) and `src/s
 
 - Weather comes from [Open-Meteo](https://open-meteo.com) every 10 minutes. Without it, the sky follows the real time in Israel and stays clear.
 - Every model, texture and sound is made in code. Three.js is included in `vendor/`.
-- `npm test` lets a robot player finish 25 long random courses, to prove every gap can be cleared.
+- `npm test` lets a robot player finish 25 long random courses and the next 30 daily challenges, to prove every gap can be cleared.

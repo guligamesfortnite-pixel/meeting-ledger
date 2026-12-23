@@ -49,5 +49,10 @@ export class UI {
     if (this.icon !== w.icon) { this.icon = w.icon; $('wicon').innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true">${ICON[w.icon]}</svg>`; }
   }
   muted(m) { const b = $('mute'); b.setAttribute('aria-label', m ? 'Turn sound on' : 'Mute sound'); b.setAttribute('aria-pressed', m); b.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${SPEAKER}${m ? '<path d="M16.5 9.5 L21.5 14.5 M21.5 9.5 L16.5 14.5" stroke="#e5473f" stroke-width="2.2" stroke-linecap="round"/>' : '<path d="M16 9 Q18 12 16 15 M18.6 6.6 Q22.4 12 18.6 17.4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'}</svg>`; }
+  daily(d, rec, left, wedge) {
+    this.text('dday', `${d.label}. Everyone gets the same course.`); this.text('dgoal', String(d.goal)); this.text('dbest', rec.best ? String(rec.best) : 'None yet');
+    this.text('dnote', `${rec.won ? 'You beat today\u2019s goal!' : 'Try as often as you like.'} New course in ${left}.`);
+    const prize = `${rec.won ? 'Won ' : ''}${wedge}${d.bonus}`; if (this.shown.dprize !== prize) { this.shown.dprize = prize; $('dprize').innerHTML = prize; }
+  }
   over({ title, score, detail, earned }) { this.text('earned', `+${earned}`); this.text('why', title); this.text('final', String(score)); this.text('detail', detail); }
 }
