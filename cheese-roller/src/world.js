@@ -193,7 +193,7 @@ export class World {
 
   // A milestone: a ramp or a swing, and the portal it throws the mouse through.
   gate(d) {
-    const g = new THREE.Group(), m = this.m, L = this.lands.of[(d.land - 1) % LANDS.length], next = LANDS[d.land % LANDS.length], glow = new THREE.Color(next.glow);
+    const g = new THREE.Group(), m = this.m, L = this.lands.of[d.w], next = LANDS[d.to], glow = new THREE.Color(next.glow);
     const own = (o) => { o.userData.own = true; return o; }, bright = (k) => new THREE.MeshBasicMaterial({ color: glow.clone().multiplyScalar(k), fog: false });
     if (d.kind === 'ramp') {
       const side = new THREE.Shape(); side.moveTo(0, -0.62); side.lineTo(RAMP_LEN, -0.62); for (let i = 24; i >= 0; i--) side.lineTo(RAMP_LEN * i / 24, RAMP_UP * (i / 24) ** 2 - 0.12);
@@ -232,7 +232,7 @@ export class World {
       const d = v.data, o = v.obj;
       if (o.userData.gate) {
         const u = o.userData, r = this.ride?.gate === d ? this.ride : null; u.swirl.material.uniforms.t.value = t; u.portal.children[1].scale.setScalar(1 + Math.sin(t * 3) * 0.03);
-        u.arrows?.forEach((a, i) => { a.color.set(LANDS[d.land % LANDS.length].glow).multiplyScalar(0.55 + 1.3 * Math.max(0, Math.sin(t * 7 - i * 1.1))); });
+        u.arrows?.forEach((a, i) => { a.color.set(LANDS[d.to].glow).multiplyScalar(0.55 + 1.3 * Math.max(0, Math.sin(t * 7 - i * 1.1))); });
         if (u.swinging) { u.star.rotation.z = Math.sin(t * 1.2) * 0.12; if (r?.phase === 'swing') { v.free = 0; u.swinging.rotation.z = r.turn; } else { v.free = (v.free ?? 9) + dt; u.swinging.rotation.z = Math.sin(t * 1.6) * 0.05 + 0.84 * Math.exp(-v.free * 0.9) * Math.cos(v.free * 2.3); } }
         continue;
       }

@@ -1,0 +1,55 @@
+# The Legend of the Great Wheel
+
+*A draft. None of this is in the game yet.*
+
+## The story
+
+Long ago, the moon was one enormous wheel of cheese, and it turned. Every night it rolled across the sky, and wherever its light fell, things grew: snow on the mountains, sugar in the fields, crystals in the dark.
+
+Then one night, the moon stopped.
+
+Nobody knows why. But when it stopped, it cracked, and crumbs of moon cheese rained down over every world. Where the biggest crumbs fell, they burned holes in the sky. Those holes are the portals. They have never stayed still, so nobody can say which world waits behind the next one.
+
+Without the turning moon, the worlds began drifting apart. The ground broke into pieces and floated up into the clouds. The old mice hammered planks across the gaps and called it the Boardwalk.
+
+## Pip
+
+Pip was the smallest mouse on the Boardwalk, and the only one who asked the question: *if a wheel stopped the moon, could a wheel start it again?*
+
+The elders laughed. So Pip climbed onto the biggest cheese in the village, and it began to roll.
+
+It has not stopped since. The wheel under Pip's feet is a piece of the old moon, and it is trying to get home. That is why it rolls faster and faster the farther it goes. Every crumb Pip picks up is a little piece of moonlight, and Pip is carrying it back.
+
+## The worlds
+
+- **The Boardwalk.** Home. It floats high above Israel, so its sun, rain and stars are the real ones.
+- **Snowy Peaks.** The snowmen were built to wave at the moon. They are still waiting for it to come back.
+- **Candy Land.** Sugar grew wild here when the moonlight ran out. It is beautiful, and nobody has eaten a vegetable in a hundred years.
+- **Crystal Cave.** The last moonlight hid underground and turned to stone. If you listen, the crystals hum the song the moon used to sing.
+- **The Cheese Moon.** The Great Wheel itself, silent and still. A rocket stands on it. Somebody got here before Pip.
+
+## The Cat
+
+Mousetraps do not build themselves. Forks do not swing by themselves.
+
+Someone sets them out each night, just ahead of the wheel. Someone who liked the world better when the moon stood still, because a moon that never moves makes a very good lamp for hunting mice.
+
+No mouse has seen all of it. Only a tail. Only two green eyes in the clouds.
+
+## The bubbles
+
+When the moon cracked, its wishes leaked out. The kind ones became round green bubbles. The Cat breathed on the others, and they grew spikes.
+
+## The golden stars
+
+The stars that hold up the swings are the moon's old friends. They cannot leave the sky, but they can throw very, very far.
+
+## The sweaters
+
+Grandma Brie knits one for every mouse who leaves home. She has knitted a great many. She has never said how many mice came back.
+
+## The secret
+
+The rocket on the Cheese Moon has a name scratched inside the door. It is written in small, careful letters.
+
+It says *Pip*.

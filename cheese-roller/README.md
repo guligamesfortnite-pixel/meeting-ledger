@@ -19,7 +19,9 @@ The game opens in your browser (or go to http://localhost:5173).
 
 ## Worlds
 
-Milestones wait at 250, 550, 900 and 1300 metres, then every 450. Each one throws you through a portal into the next world: The Boardwalk, Snowy Peaks, Candy Land, Crystal Cave, Cheese Moon, and round again.
+Milestones wait at 250, 550, 900 and 1300 metres, then every 450. Each one throws you through a portal into another world. You start on The Boardwalk; Snowy Peaks, Candy Land, Crystal Cave and Cheese Moon follow in a random order.
+
+The ground is random too: gaps, heights, traps, stairs and stepping stones are new every run, and so are the hills. Only the daily challenge gives everyone the same course and the same order of worlds.
 
 - **Ramp**: just roll up it.
 - **Swing**: jump off the end of the boardwalk to land on it. The second milestone is always a swing; later ones sometimes are.

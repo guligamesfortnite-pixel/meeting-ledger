@@ -69,17 +69,22 @@ export class Level {
     // Powers have their own dice, so they never change the course itself.
     this.luck = rng(seed ^ 0x5bd1e995); this.nextPower = 42; this.given = 0; this.lastPower = '';
     this.id = 1; this.time = 0;
-    this.land = 0; this.gates = []; this.fate = rng(seed ^ 0x2f6e2b1);
+    this.land = 0; this.w = 0; this.bag = [1, 2, 3, 4]; this.gates = []; this.sinceShape = 0; this.fate = rng(seed ^ 0x2f6e2b1);
     this.sinceMover = 0; this.sinceFork = 0; this.lastKind = '';
     this.plat(-22, 24, 0);
     this.x = 24; this.top = 0;
     if (!flat) this.row(9, 0, 4);
     this.generate(90);
   }
+  // The next world: every world comes up once, in a random order, before any of them returns.
+  nextWorld() {
+    if (!this.bag.length) this.bag = Array.from({ length: LAND_COUNT }, (_, i) => i).filter((i) => i !== this.w);
+    return this.bag.splice(Math.floor(this.fate() * this.bag.length), 1)[0];
+  }
   between(a, b) { return a + (b - a) * this.rand(); }
 
   plat(x0, x1, top) {
-    const s = { id: this.id++, type: 'plat', x0, x1, top, bottom: top - 0.9, dx: 0, prevTop: top, w: this.land % LAND_COUNT };
+    const s = { id: this.id++, type: 'plat', x0, x1, top, bottom: top - 0.9, dx: 0, prevTop: top, w: this.w };
     this.solids.push(s); return s;
   }
   crate(x, top, size) {
@@ -102,7 +107,8 @@ export class Level {
     if (this.flat) { this.plat(this.x, this.x + 21, 0); this.x += 21; return; }
     if (this.x >= gateAt(this.land)) { this.gate(); return; }
     const x = this.x, d = clamp((x - 115) / 1100, 0, 1), easy = x < 118;
-    this.sinceMover++; this.sinceFork++;
+    this.sinceMover++; this.sinceFork++; this.sinceShape++;
+    if (x > 150 && this.sinceShape > 2 && this.rand() < 0.42) { this.sinceShape = 0; this.shape(); return; }
 
     let dh = 0;
     if (!easy) dh = this.between(-1.6, 1.3) * (0.45 + 0.55 * d);
@@ -121,7 +127,7 @@ export class Level {
       const x0 = x + g1;
       this.solids.push({
         id: this.id++, type: 'mover', axis, amp, period: this.between(3.4, 4.4), phase: this.rand() * 6.28,
-        bx0: x0, bx1: x0 + len, btop: this.top, x0, x1: x0 + len, top: this.top, bottom: this.top - 0.6, dx: 0, prevTop: this.top, w: this.land % LAND_COUNT,
+        bx0: x0, bx1: x0 + len, btop: this.top, x0, x1: x0 + len, top: this.top, bottom: this.top - 0.6, dx: 0, prevTop: this.top, w: this.w,
       });
       this.row(x0 + len / 2 - 1.35, this.top + rise * 0.3, 3);
       const g2 = this.between(1.7 + slack, Math.max(1.9 + slack, safe(rise + Math.max(dh, 0), slack) * (0.62 + 0.2 * d)));
@@ -136,10 +142,22 @@ export class Level {
     this.finish(x + gap, this.top + dh, d, easy);
   }
 
+  // A stretch with a shape of its own: stairs up, stairs down, or stepping stones.
+  // Every step leaves time to think, and a tap or a short hold always reaches the next one.
+  shape() {
+    const r = this.rand(), n = 3 + Math.floor(this.rand() * 4); let kind = r < 0.36 ? 'up' : r < 0.7 ? 'down' : 'stones';
+    if (kind === 'up' && this.top + n * 0.8 > 5) kind = 'down'; else if (kind === 'down' && this.top - n * 0.9 < -4.5) kind = 'up';
+    for (let i = 0; i < n; i++) {
+      const v = speedAt(this.x), dh = kind === 'up' ? this.between(0.45, 0.8) : kind === 'down' ? -this.between(0.5, 0.95) : this.between(-0.5, 0.5), last = i === n - 1;
+      const gap = Math.max(1.5, v * this.between(0.2, 0.3)), top = clamp(this.top + dh, -4.8, 5.4), s = this.plat(this.x + gap, this.x + gap + v * (last ? 1.5 : this.between(0.95, 1.3)), top);
+      s.shape = kind; if (this.rand() < 0.7) this.row((s.x0 + s.x1) / 2 - 0.67, top, 2); this.x = s.x1; this.top = top;
+    }
+  }
+
   // An empty run-up, then the ramp or the swing, and a long empty landing in the next world.
   gate() {
     const n = this.land, k = stretch(this.x), swing = n === 1 || (n > 1 && this.fate() < 0.4), top = this.top;
-    const s = this.plat(this.x + 2.2, this.x + 2.2 + (swing ? 17 : 13) * k, top), g = { id: this.id++, kind: swing ? 'swing' : 'ramp', top, x0: s.x1, x1: s.x1 + RAMP_LEN, land: n + 1 };
+    const s = this.plat(this.x + 2.2, this.x + 2.2 + (swing ? 17 : 13) * k, top), g = { id: this.id++, kind: swing ? 'swing' : 'ramp', top, x0: s.x1, x1: s.x1 + RAMP_LEN, land: n + 1, w: this.w, to: this.nextWorld() };
     if (swing) {
       g.hx = s.x1 + 3.2; g.hy = top + 1.6 + R; g.x1 = g.hx; g.py = g.hy + SWING_LEN;
       g.sx = g.hx + SWING_LEN * Math.sin(RELEASE); g.sy = g.py - SWING_LEN * Math.cos(RELEASE); g.vy = 15.7; g.turn = RELEASE;
@@ -150,7 +168,7 @@ export class Level {
     }
     g.ex = g.sx + FLY_VX * FLY_TIME; g.ey = R; this.gates.push(g);
     for (const u of [0.12, 0.18, 0.24, 0.3, 0.7, 0.76, 0.82, 0.88]) this.cheese(...flyPoint(g, u));
-    this.land++; const e = g.landing = this.plat(g.ex - 7, g.ex + 17 * k, 0);
+    this.land++; this.w = g.to; const e = g.landing = this.plat(g.ex - 7, g.ex + 17 * k, 0);
     this.x = e.x1; this.top = 0; this.sinceMover = this.sinceFork = 0;
   }
 
@@ -268,7 +286,7 @@ function ride(p, dt, events) {
     r.turn = swingAngle(r.t); at = [g.hx + Math.sin(r.turn) * SWING_LEN, g.py - Math.cos(r.turn) * SWING_LEN]; done = r.t >= WIND + LOOP;
   } else {
     const u = Math.min(1, r.t / FLY_TIME); at = flyPoint(g, u); r.turn = g.turn * (1 - ease(u * 1.5)) - Math.PI * 2 * ease((u - 0.12) / 0.76);
-    if (u >= 0.5 && !r.through) { r.through = true; events.push({ type: 'world', land: g.land }); }
+    if (u >= 0.5 && !r.through) { r.through = true; events.push({ type: 'world', land: g.land, w: g.to }); }
     if (u >= 1) { p.ride = null; p.x = g.ex; p.y = g.ey; p.vx = FLY_VX; p.vy = 0; p.ground = g.landing; events.push({ type: 'land', impact: 14 }, { type: 'arrive' }); return; }
   }
   const k = 1 - ease(r.age / 0.35); p.x = at[0] + r.dx * k; p.y = at[1] + r.dy * k; p.vx = (p.x - x) / dt; p.vy = (p.y - y) / dt; p.spin -= (r.phase === 'swing' ? 1 : 9) * dt / R;

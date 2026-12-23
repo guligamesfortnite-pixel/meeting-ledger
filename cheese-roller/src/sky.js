@@ -115,10 +115,10 @@ export class Sky {
     this.layers = [
       { z: -120, w: 230, h: 50, y: -36, par: 0.05, mix: 0.15 }, { z: -95, w: 190, h: 40, y: -32, par: 0.1, mix: 0.55 }, { z: -70, w: 150, h: 30, y: -27, par: 0.2, mix: 1 },
     ].map((l, i) => {
-      const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: tex.hills(i) }, off: { value: 0 }, col: { value: new THREE.Color() }, haze: { value: new THREE.Color() }, win: { value: 0 }, glow: { value: new THREE.Vector3(2.4, 1.35, 0.45) }, fogA: { value: 0 }, flash: this.u.uFlash },
+      const mat = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: tex.hills(i) }, off: { value: 0 }, dir: { value: 1 }, col: { value: new THREE.Color() }, haze: { value: new THREE.Color() }, win: { value: 0 }, glow: { value: new THREE.Vector3(2.4, 1.35, 0.45) }, fogA: { value: 0 }, flash: this.u.uFlash },
         vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
-        fragmentShader: `uniform sampler2D map; uniform float off, win, fogA, flash; uniform vec3 col, haze, glow; varying vec2 v;
-          void main(){ vec4 t = texture2D(map, vec2(v.x * 2. + off, v.y)); if (t.a < .01) discard; float shade = t.r / max(t.a, .01);
+        fragmentShader: `uniform sampler2D map; uniform float off, dir, win, fogA, flash; uniform vec3 col, haze, glow; varying vec2 v;
+          void main(){ vec4 t = texture2D(map, vec2((v.x * 2. + off) * dir, v.y)); if (t.a < .01) discard; float shade = t.r / max(t.a, .01);
           vec3 c = col * (.42 + shade * 1.25) * (1. + flash * .8); c = mix(haze, c, smoothstep(.02, .5, v.y)); c = mix(c, haze, fogA); c = mix(c, glow, t.g * win * (1. - fogA)); gl_FragColor = vec4(c, t.a); }` });
       const m = new THREE.Mesh(new THREE.PlaneGeometry(l.w, l.h), mat); m.position.set(0, l.y + l.h / 2, l.z); m.renderOrder = -80 + i * 10; m.frustumCulled = false; this.group.add(m);
       return { ...l, m, u: mat.uniforms };
@@ -130,8 +130,10 @@ export class Sky {
     const style = LANDS[land].hills, maps = this.hillMaps[land] ??= []; if (land === 0 && !maps.length) this.layers.forEach((l) => maps.push(l.u.map.value));
     if (maps.length > 2) return false; const t = tex.hills(maps.length, style); this.renderer.initTexture(t); maps.push(t); return true;
   }
+  // Rolls new hills: each row slides, flips and grows by chance.
+  scatter() { for (const l of this.layers) { l.roll = Math.random(); l.tall = lerp(0.78, 1.3, Math.random()); l.m.scale.y = l.tall; l.u.dir.value = Math.random() < 0.5 ? -1 : 1; } }
   setLand(land) {
-    if (land === this.land) return; this.prepare(0); while (this.prepare(land));
+    if (land === this.land) return; this.scatter(); this.prepare(0); while (this.prepare(land));
     this.land = land; this.look = LANDS[land].look; this.layers.forEach((l, i) => { l.u.map.value = this.hillMaps[land][i]; l.u.glow.value.set(...(LANDS[land].hillGlow ?? [2.4, 1.35, 0.45])); });
     const f = this.look.flakes; this.snow.visible = !!f; if (f) { this.snow.geometry.setDrawRange(0, f[0]); this.snowU.mixed.value = f[1] ? 0 : 1; }
     this.globe.visible = !!this.look.planet; Object.assign(this.s, this.getTarget()); this.wet *= this.look.force?.rain === 0 ? 0 : 1; this.envT = 0;
@@ -270,7 +272,7 @@ export class Sky {
 
     this.group.position.set(cam.position.x, 0, 0);
     const cy = cam.position.y - 3.4;
-    for (const l of this.layers) { l.m.position.y = l.y + l.h / 2 + cy * (0.96 - l.par * 0.4) + 3; l.u.off.value = cam.position.x * l.par / l.w * 2; l.u.col.value.copy(p.far).lerp(p.near, l.mix); l.u.haze.value.copy(p.haze); l.u.win.value = smooth(night, 0.3, 1); l.u.fogA.value = clamp(s.fog * 0.9 + s.rain * 0.22 * (1 - l.mix), 0, 1) * (1 - l.mix * 0.18); }
+    for (const l of this.layers) { l.m.position.y = l.y + l.h * (l.tall ?? 1) / 2 + cy * (0.96 - l.par * 0.4) + 3; l.u.off.value = cam.position.x * l.par / l.w * 2 + (l.roll ?? 0); l.u.col.value.copy(p.far).lerp(p.near, l.mix); l.u.haze.value.copy(p.haze); l.u.win.value = smooth(night, 0.3, 1); l.u.fogA.value = clamp(s.fog * 0.9 + s.rain * 0.22 * (1 - l.mix), 0, 1) * (1 - l.mix * 0.18); }
     for (const c of this.cl) {
       const sea = c.kind === 'sea', a = sea ? this.look.sea ?? 0.96 : smooth(s.cloud * 1.08, c.need, c.need + 0.12) * (1 - s.fog * 0.7);
       c.u.a.value = a; c.m.visible = a > 0.01; if (!c.m.visible) continue;

@@ -76,13 +76,14 @@ function recordDaily(s) {
 
 // Which world we are in. Changing it swaps the sky, the hills and the key of the music.
 let hinted = null;
-function setLand(n) { const L = LANDS[n % LANDS.length]; sky.setLand(n % LANDS.length); sound.key = L.key; return L; }
+function setLand(n) { const L = LANDS[n]; sky.setLand(n); sound.key = L.key; return L; }
 // The other worlds are painted while the start screen waits, so nothing stutters later.
-const jobs = LANDS.slice(1).flatMap((_, i) => [0, 1, 2].map(() => () => sky.prepare(i + 1)).concat(() => { const g = new THREE.Group(); world.lands.scenery(i + 1); g.add(world.platform({ type: 'plat', x0: 0, x1: 9, top: 0, w: i + 1 }), world.gate({ kind: i % 2 ? 'swing' : 'ramp', land: i + 2, top: 0, x0: 0, x1: 9, hx: 0, hy: 0, py: 0, sx: 0, sy: 0, ex: 1, ey: 0, vy: 1 })); return renderer.compileAsync?.(g, camera, scene); }));
+const jobs = LANDS.slice(1).flatMap((_, i) => [0, 1, 2].map(() => () => sky.prepare(i + 1)).concat(() => { const g = new THREE.Group(); world.lands.scenery(i + 1); g.add(world.platform({ type: 'plat', x0: 0, x1: 9, top: 0, w: i + 1 }), world.gate({ kind: i % 2 ? 'swing' : 'ramp', land: i + 2, w: i + 1, to: (i + 2) % LANDS.length, top: 0, x0: 0, x1: 9, hx: 0, hy: 0, py: 0, sx: 0, sy: 0, ex: 1, ey: 0, vy: 1 })); return renderer.compileAsync?.(g, camera, scene); }));
 const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 120);
 function warmUp() { const j = jobs.shift(); if (!j) return; try { j(); } catch (e) { console.warn(e); } idle(warmUp); }
 
 function newRun(playing) {
+  if (!playing || state !== 'title') sky.scatter();   // new hills for every run
   setLand(0); vision.burst = vision.veil = 0; hinted = null;
   bonus = 0; if (!playing) today = null; else if (today) { today = challenge(); loadRecord(); ui.text('goal', String(today.goal)); }
   level = new Level(today ? today.seed : (Math.random() * 2 ** 31) | 0); player = newPlayer(); player.ground = level.solids[0];
@@ -243,7 +244,7 @@ function tick(real) {
       if (e.type === 'crash') die(e.kind);
       if (e.type === 'ramp' || e.type === 'grab') { holding = false; charge = 0; buffered = null; sound.play(e.type); hero.impulse(-3); if (e.type === 'grab') ui.toast('Hold on tight!'); }
       if (e.type === 'launch') { sound.play('launch'); hero.impulse(6); shake = 0.35; dust.power(player.x, player.y - 0.4, true); ui.toast('Wheeee!'); }
-      if (e.type === 'world') { const L = setLand(e.land); vision.burst = 0; vision.veil = 1; sound.play('warp'); ui.toast(`World ${e.land + 1}: ${L.name}`); }
+      if (e.type === 'world') { const L = setLand(e.w); vision.burst = 0; vision.veil = 1; sound.play('warp'); ui.toast(`World ${e.land + 1}: ${L.name}`); }
       if (e.type === 'arrive') shake = 0.25;
     }
     const pace = speedAt(player.x) / START_SPEED; ui.speed(pace * rush); sound.pace = (1 + (pace - 1) * 0.28) * (0.5 + rush * 0.5);
@@ -253,7 +254,7 @@ function tick(real) {
     if (state === 'play' && !player.ride && player.y < low - 5.5) die('fall');
     const soon = level.gates.find((g) => g.kind === 'swing' && g.x0 > player.x); if (soon && soon !== hinted && !player.ride && soon.x0 - player.x < player.vx * 1.7) { hinted = soon; ui.toast('Jump on the swing!'); }
     // Light grows as the portal comes closer.
-    const r = player.ride; if (r?.phase === 'fly') { if (!r.through) { const [x] = flyPoint(r.gate, 0.5); vision.burst = clamp(1 - (x - player.x) / 6.5, 0, 1) ** 1.6; vision.color(LANDS[r.gate.land % LANDS.length].glow); } if (Math.random() < real * 90) dust.add('glow', { x: player.x + (Math.random() - 0.5), y: player.y + (Math.random() - 0.3) * 1.8, z: 0.2, vx: 3, drag: 1, size: 0.1 + Math.random() * 0.3, life: 0.7, c: [1.5, 1.3, 0.8], a: 1 }); }
+    const r = player.ride; if (r?.phase === 'fly') { if (!r.through) { const [x] = flyPoint(r.gate, 0.5); vision.burst = clamp(1 - (x - player.x) / 6.5, 0, 1) ** 1.6; vision.color(LANDS[r.gate.to].glow); } if (Math.random() < real * 90) dust.add('glow', { x: player.x + (Math.random() - 0.5), y: player.y + (Math.random() - 0.3) * 1.8, z: 0.2, vx: 3, drag: 1, size: 0.1 + Math.random() * 0.3, life: 0.7, c: [1.5, 1.3, 0.8], a: 1 }); }
     whoosh -= dt; for (const f of level.forks) { const [fx] = forkPoint(f, FORK_LEN); if (whoosh < 0 && Math.abs(fx - player.x) < 1) { whoosh = 1.2; if (sound.ctx) sound.hiss(sound.ctx.currentTime, 0.3, 500, 0.16, 'bandpass', sound.fx, 1500); } }
     if (player.ground && sky.wet > 0.4 && Math.random() < dt * 34) dust.spray(player.x - 0.5, player.y - R + 0.06);
   } else {
