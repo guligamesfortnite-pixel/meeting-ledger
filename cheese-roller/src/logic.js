@@ -61,10 +61,13 @@ function swingAngle(t) {
 }
 export function flyPoint(g, u) { const d = g.ey - g.sy; return [lerp(g.sx, g.ex, u), g.sy + d * u + (g.vy * FLY_TIME - d) * u * (1 - u)]; }
 
+// Races end at the first safe spot after this many metres.
+export const FINISH = 500;
+
 export class Level {
-  // flat: an endless empty boardwalk, used behind the item shop.
-  constructor(seed, flat = false) {
-    this.rand = rng(seed); this.flat = flat;
+  // flat: an endless empty boardwalk, used behind the item shop. race: where the finish line should stand, or 0 for an endless course.
+  constructor(seed, flat = false, race = 0) {
+    this.rand = rng(seed); this.flat = flat; this.race = race; this.finishX = Infinity; this.lines = [];
     this.solids = []; this.traps = []; this.forks = []; this.cheeses = []; this.powers = [];
     // Powers have their own dice, so they never change the course itself.
     this.luck = rng(seed ^ 0x5bd1e995); this.nextPower = 42; this.given = 0; this.lastPower = '';
@@ -104,7 +107,8 @@ export class Level {
   generate(untilX) { while (this.x < untilX) this.segment(); }
 
   segment() {
-    if (this.flat) { this.plat(this.x, this.x + 21, 0); this.x += 21; return; }
+    if (this.flat) { this.plat(this.x, this.x + 21, this.top); this.x += 21; return; }
+    if (this.race && this.x >= this.race) { this.goal(); return; }
     if (this.x >= gateAt(this.land)) { this.gate(); return; }
     const x = this.x, d = clamp((x - 115) / 1100, 0, 1), easy = x < 118;
     this.sinceMover++; this.sinceFork++; this.sinceShape++;
@@ -152,6 +156,11 @@ export class Level {
       const gap = Math.max(1.5, v * this.between(0.2, 0.3)), top = clamp(this.top + dh, -4.8, 5.4), s = this.plat(this.x + gap, this.x + gap + v * (last ? 1.5 : this.between(0.95, 1.3)), top);
       s.shape = kind; if (this.rand() < 0.7) this.row((s.x0 + s.x1) / 2 - 0.67, top, 2); this.x = s.x1; this.top = top;
     }
+  }
+
+  // The end of a race: one easy hop, the finish line, then an empty boardwalk to roll out on.
+  goal() {
+    const s = this.plat(this.x + 1.8, this.x + 32, this.top); this.finishX = s.x0 + 8; this.lines.push({ id: this.id++, x: this.finishX, top: this.top, w: this.w }); this.x = s.x1; this.flat = true;
   }
 
   // An empty run-up, then the ramp or the swing, and a long empty landing in the next world.
@@ -291,6 +300,14 @@ function ride(p, dt, events) {
   }
   const k = 1 - ease(r.age / 0.35); p.x = at[0] + r.dx * k; p.y = at[1] + r.dy * k; p.vx = (p.x - x) / dt; p.vy = (p.y - y) / dt; p.spin -= (r.phase === 'swing' ? 1 : 9) * dt / R;
   if (done) { r.phase = 'fly'; r.t = 0; p.vx = FLY_VX; events.push({ type: 'launch' }); }
+}
+
+// Where a racer comes back after a fall: the last spot behind them with a clear stretch of boardwalk ahead.
+export function comeBack(lvl, x) {
+  const room = 0.85 * speedAt(x), free = (s, at) => !lvl.traps.some((t) => t.x > at - 2 && t.x < at + room) && !lvl.solids.some((c) => c.type === 'crate' && c.x1 > at - 2 && c.x0 < at + room) && !lvl.forks.some((f) => Math.abs(f.px - at) < 8);
+  const spots = lvl.solids.filter((s) => s.type === 'plat' && s.x0 < x).reverse();
+  for (const s of spots) for (let at = Math.min(x - 1.5, s.x1 - room); at >= s.x0 + 0.6; at -= 0.5) if (free(s, at)) return { x: at, ground: s };
+  const s = spots.at(-1) ?? lvl.solids[0]; return { x: s.x0 + 1, ground: s };
 }
 
 // Advances the player one small step. Returns what happened.

@@ -1,11 +1,21 @@
 {
   "name": "cheese-roller",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "A little mouse, a big wheel of cheese and the live sky over Israel.",
   "private": true,
   "type": "module",
+  "engines": { "node": ">=22.12" },
   "scripts": {
     "start": "node server.js",
-    "test": "node tools/fairness-test.mjs"
+    "test": "node tools/fairness-test.mjs && node tools/online-test.mjs",
+    "build": "node tools/build.mjs"
+  },
+  "dependencies": {
+    "@netlify/database": "^2.0.6",
+    "@netlify/server": "^0.2.4",
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@netlify/database-dev": "^1.0.2"
   }
 }

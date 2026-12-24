@@ -1,4 +1,4 @@
-// Tiny static server with no dependencies: `npm start` serves the game and opens it.
+// Tiny local server: `npm start` serves the game and opens it. After `npm install` it also runs accounts, the leaderboard and races.
 import http from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { spawn } from 'node:child_process';
@@ -9,7 +9,9 @@ const root = path.dirname(fileURLToPath(import.meta.url));
 const types = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
 let port = Number(process.env.PORT) || 5173;
 
+let online = null;
 const server = http.createServer(async (req, res) => {
+  if (online && req.url.startsWith('/api/')) { online(req, res).catch((e) => { console.error(e); res.writeHead(500).end(); }); return; }
   try {
     const url = decodeURIComponent(new URL(req.url, 'http://x').pathname);
     const file = path.join(root, url === '/' ? 'index.html' : url);
@@ -39,4 +41,5 @@ server.on('listening', () => {
   console.log(`\n  Cheese Roller is rolling at ${url}\n  Press Ctrl+C to stop.\n`);
   openBrowser(url);
 });
+try { const { startOnline } = await import('./tools/dev-online.mjs'); online = await startOnline(server); } catch (e) { if (e.code !== 'ERR_MODULE_NOT_FOUND') throw e; }
 server.listen(port, '127.0.0.1');

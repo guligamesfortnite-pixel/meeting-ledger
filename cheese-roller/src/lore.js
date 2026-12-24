@@ -45,10 +45,13 @@ const $ = (id) => document.getElementById(id);
 export class Book {
   // hooks: sound(name) and found(), called when a new page turns up.
   constructor(store, hooks) {
-    this.store = store; this.hooks = hooks; const known = new Set(PAGES.map((p) => p.id)), list = (k) => { const v = store.get(k, []); return new Set(Array.isArray(v) ? v.filter((i) => known.has(i)) : []); };
-    this.have = list('pages'); this.fresh = list('newPages'); for (const p of PAGES) if (p.open) this.have.add(p.id); this.i = 0; this.isOpen = false;
+    this.store = store; this.hooks = hooks; this.load(); this.i = 0; this.isOpen = false;
     $('sprev').addEventListener('click', () => this.turn(-1)); $('snext').addEventListener('click', () => this.turn(1)); $('sback').addEventListener('click', () => this.close());
     for (const b of document.querySelectorAll('[data-story]')) b.addEventListener('click', () => this.open()); this.badges();
+  }
+  load() {
+    const known = new Set(PAGES.map((p) => p.id)), list = (k) => { const v = this.store.get(k, []); return new Set(Array.isArray(v) ? v.filter((i) => known.has(i)) : []); };
+    this.have = list('pages'); this.fresh = list('newPages'); for (const p of PAGES) if (p.open) this.have.add(p.id);
   }
   save() { this.store.set('pages', [...this.have]); this.store.set('newPages', [...this.fresh]); this.badges(); }
   find(id) {

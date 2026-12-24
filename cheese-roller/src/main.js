@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
-import { Level, newPlayer, step, jump, canJump, clamp, lerp, R, FORK_LEN, START_SPEED, chargeTime, speedAt, forkPoint, flyPoint } from './logic.js';
+import { Level, newPlayer, step, jump, canJump, comeBack, clamp, lerp, R, FINISH, FORK_LEN, START_SPEED, chargeTime, speedAt, forkPoint, flyPoint } from './logic.js';
 import { World, makeMaterials } from './world.js';
 import { Character } from './character.js';
 import { Particles } from './particles.js';
@@ -17,13 +17,17 @@ import { Shop, WEDGE } from './shop.js';
 import { Vision, SKY } from './vision.js';
 import { POWERS } from './powers.js';
 import { Book } from './lore.js';
+import { Online } from './online.js';
+import { BRIE, Brie, LEAD, Line, Rival, pickRun } from './race.js';
+import { Sheets, clock } from './sheets.js';
 import { LANDS } from './lands.js';
 import { challenge, timeLeft } from './daily.js';
 import { thumbnail } from './thumbs.js';
 
+let online = null;
 const store = {
   get(k, d) { try { return JSON.parse(localStorage.getItem(`cheeseRoller.${k}`)) ?? d; } catch { return d; } },
-  set(k, v) { try { localStorage.setItem(`cheeseRoller.${k}`, JSON.stringify(v)); } catch { /* private window: play on without saving */ } },
+  set(k, v) { online?.touched(); try { localStorage.setItem(`cheeseRoller.${k}`, JSON.stringify(v)); } catch { /* private window: play on without saving */ } },
 };
 
 const canvas = document.getElementById('view');
@@ -57,9 +61,14 @@ const shop = new Shop(store, {
 let pageT = 0;
 const book = new Book(store, { sound: (n) => sound.play(n), found: () => { pageT = 1.5; } });
 const woolly = () => { if (shop.find('sweater', shop.on.sweater).main) book.find('sweaters'); };
+// Accounts. Without a server the game simply stays a one-player game.
+online = new Online(store, {
+  changed() { const b = document.getElementById('me'); b.textContent = online.me?.name ?? 'Log in'; b.classList.toggle('in', !!online.me); },
+  loaded() { shop.load(); for (const k of ['cheese', 'sweater']) wear(k, shop.find(k, shop.on[k])); shop.money(); book.load(); book.badges(); best = store.get('best', 0) || 0; if (state !== 'play') bestAtStart = best; if (today) loadRecord(); if (state === 'shop') shop.open(); woolly(); },
+});
 let shopTab = 'cheese', faster = 0;
 for (const k of ['cheese', 'sweater']) wear(k, shop.find(k, shop.on[k]));
-shop.money(); woolly();
+shop.money();
 
 let level, player, state = 'title', runTime = 0, endTime = 0, best = store.get('best', 0), bestAtStart = best, streak = 0, streakT = 0;
 let holding = false, charge = 0, buffered = null, timeScale = 1, shake = 0, whoosh = 0, lastDeath = '', time = 0;
@@ -87,11 +96,12 @@ const jobs = LANDS.slice(1).flatMap((_, i) => [0, 1, 2].map(() => () => sky.prep
 const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 120);
 function warmUp() { const j = jobs.shift(); if (!j) return; try { j(); } catch (e) { console.warn(e); } idle(warmUp); }
 
-function newRun(playing) {
+function newRun(playing, match = null) {
+  if (race && !match) endRace(); race = match; sheets.close(true);
   if (!playing || state !== 'title') sky.scatter();   // new hills for every run
   book.close(); pageT = 0; setLand(0); vision.burst = vision.veil = 0; hinted = null;
   bonus = 0; if (!playing) today = null; else if (today) { today = challenge(); loadRecord(); ui.text('goal', String(today.goal)); }
-  level = new Level(today ? today.seed : (Math.random() * 2 ** 31) | 0); player = newPlayer(); player.ground = level.solids[0];
+  const seed = race ? race.seed : today ? today.seed : (Math.random() * 2 ** 31) | 0; level = new Level(seed, false, race ? FINISH : 0); if (playing && !race) online.startRun(seed, today?.day); player = newPlayer(); player.ground = level.solids[0];
   shop.close(); trail.clear(); hero.lookY = -0.72; faster = 1; runTime = 0; charge = 0; buffered = null; holding = false; timeScale = 1; streak = 0; bestAtStart = best;
   world.setLevel(level); world.sync(); hero.reset(); sound.playing = playing;
   state = playing ? 'play' : 'title'; show(state); if (today) ui.toast(`Daily goal: ${today.goal}`); cam.y = 0;
@@ -110,10 +120,63 @@ function givePower(kind, x, y) {
   fx[kind] = p.time; ui.toast(p.shout); sound.play(p.good ? 'good' : 'bad'); dust.power(x, y, p.good); hero.impulse(p.good ? 4 : -4);
   if (kind === 'vanish') for (const c of level.cheeses) if (!c.taken && Math.abs(c.x - player.x) < 16) dust.collect(c.x, c.y);
 }
+// Races. race is set from the countdown until the result card is closed.
+let race = null, line = null, rival = null, lastBrie = 0, wantBrie = 0;
+let now = () => performance.now() / 1000;
+const outfit = () => ({ cheese: shop.on.cheese, sweater: shop.on.sweater });
+function hangUp() { line?.close(); line = null; clearTimeout(wantBrie); }
+function endRace() { if (race && !race.time) shop.earn(player.cheese); race = null; rival?.leave(); hangUp(); document.getElementById('rname').style.opacity = 0; }
+function openRace() { sound.start(); if (state !== 'title' && state !== 'over') return; if (today) today = null; if (state === 'title') ui.state('title'); hangUp(); sheets.race('menu', 'Race!', 'Same course for both of you. First over the finish line wins, and a fall only costs you time.'); sound.play('pick'); }
+function call(hello, view, title, note) {
+  sound.start(); hangUp(); sheets.race(view, title, note); sound.play('pick'); let found = false;
+  if (hello.mode === 'quick') wantBrie = setTimeout(() => sheets.offerBrie('Nobody yet. Keep waiting, or race Grandma Brie, who is always ready.'), 7000);
+  line = new Line({ ...hello, look: outfit() }, {
+    room: (m) => { if (hello.mode === 'make') { sheets.race('invite', 'Invite a friend', 'Send your friend the link, or tell them the code. Keep this page open: the race starts when they join.'); sheets.invite(m.code); } },
+    no: (m) => { hangUp(); sheets.race('menu', 'Race!', m.why === 'full' ? 'That race has already started.' : 'No race has that code. Codes stop working when the other player leaves.'); },
+    match: (m) => { found = true; clearTimeout(wantBrie); startRace({ kind: 'live', seed: m.seed, lead: m.lead / 1000, rival: m.rival }); },
+    pos: (m) => rival?.hear(m, now()), rival: (m) => { if (race) { race.their = m.time; if (!race.time) ui.toast(`${race.rival.name} finished!`); } },
+    result: (m) => { if (race) { race.result = m; raceCard(); } }, again: () => { if (race) { race.asked = true; raceCard(); } },
+    left: () => { if (!race) return; race.gone = true; if (race.time) raceCard(); else ui.toast(`${race.rival.name} left the race`); },
+    lost: () => { line = null; clearTimeout(wantBrie); if (race?.kind === 'live') { race.lost = !race.result; race.gone = true; if (race.time) raceCard(); else ui.toast('Connection lost'); } else if (!found && sheets.id === 'race') { sheets.race('wait', 'No connection', ''); sheets.offerBrie('Can\u2019t reach the race server right now. Grandma Brie is still ready to race.'); } },
+  });
+}
+function raceBrie() { hangUp(); const run = pickRun(lastBrie); lastBrie = run.seed; sound.start(); startRace({ kind: 'brie', seed: run.seed, lead: LEAD / 1000, rival: BRIE, brie: new Brie(run) }); }
+function startRace(m) {
+  today = null; rival ??= new Rival(scene, mats); newRun(true, { ...m, t0: now() + m.lead, shown: 9, sent: 0, time: 0, card: 0, falls: 0 }); rival.meet(m.rival.look); cam.x = player.x + 3;
+  document.getElementById('rname').textContent = m.rival.name; ui.state('play racing');
+}
+function finishRace() {
+  race.time = now() - race.t0; race.card = 1.2; holding = false; charge = 0; buffered = null; player.fx = {}; shop.earn(player.cheese); line?.send({ t: 'done', time: race.time });
+  ui.toast('Finish!'); sound.play('launch'); hero.impulse(6); for (let i = 0; i < 6; i++) dust.power(player.x + (i - 2) * 0.9, player.y + 1 + (i % 3) * 0.8, i % 2 === 0);
+}
+// Back on the boardwalk after a fall, a little way behind.
+function backOn() {
+  const { x, ground } = comeBack(level, player.x), old = player; player = { ...newPlayer(), x, y: ground.top + R, vx: speedAt(x), ground, cheese: old.cheese, far: old.far, spin: old.spin };
+  for (const t of level.traps) t.snapped = false; state = 'play'; timeScale = 1; hero.reset(); hero.impulse(5); trail.clear(); dust.power(x, player.y, true); sound.play('pick');
+}
+function raceCard() {
+  if (!race?.time || race.card > 0) return; const n = race.rival.name, r = race.kind === 'brie' ? { place: race.their && race.their < race.time ? 2 : 1, rival: race.their } : race.result, first = sheets.id !== 'race';
+  const title = r ? ['A perfect tie!', 'You win!', `${n} wins!`][r.place] : race.lost ? 'Connection lost' : 'You made it!';
+  sheets.race('end', title, !r ? race.lost ? 'The connection dropped, so this race doesn\u2019t count.' : 'Checking the clock\u2026' : race.asked && !race.want && !race.gone ? `${n} wants a rematch!` : race.gone ? `${n} has left.` : r.place === 2 ? 'So close. Roll again?' : '');
+  sheets.times(r?.time ?? race.time, n, r?.rival ?? race.their ?? (race.gone ? 'Left the race' : null)); sheets.again(race.want && !race.gone ? `Waiting for ${n}\u2026` : 'Rematch', race.want || (race.kind === 'live' && race.gone));
+  if (r && !race.rung) { race.rung = true; sound.play(r.place === 2 ? 'over' : 'best'); }
+}
+const sheets = new Sheets(online, {
+  sound: (n) => sound.play(n), quick: () => call({ mode: 'quick' }, 'wait', 'Finding a rival', 'Looking for someone to race\u2026'), invite: () => call({ mode: 'make' }, 'wait', 'Invite a friend', 'Setting up your race\u2026'),
+  join: (code) => call({ mode: 'join', code }, 'wait', 'Joining', 'Finding your friend\u2026'), brie: raceBrie,
+  again: () => { if (race?.kind === 'brie') { raceBrie(); return; } race.want = true; line?.send({ t: 'again' }); raceCard(); },
+  closed: (id) => { sound.play('pick'); if (id === 'race') { hangUp(); if (race) newRun(false); } },
+});
+function openBoard(tab) { sound.start(); if (state !== 'title' && state !== 'over') return; if (tab) sheets.tab = tab; sound.play('pick'); sheets.board(); }
+function openAccount(mode) { sound.start(); if (state !== 'title' && state !== 'over') return; sound.play('pick'); sheets.account(mode); }
+// A friend's link ends in #race=CODE.
+function followLink() { const code = /^#race=([a-z]{4})$/i.exec(location.hash)?.[1]; if (!code || (state !== 'title' && state !== 'over')) return; history.replaceState(null, '', location.pathname); if (today) { today = null; ui.state('title'); } sheets.race('menu', 'Your friend is waiting!', 'Press Join when you are ready to race.'); document.getElementById('rcode').value = code.toUpperCase(); }
+addEventListener('hashchange', followLink);
+
 const score = () => Math.floor(Math.max(0, player.far, player.x)) + player.cheese * 10;
 
 function press() {
-  if (book.isOpen) return;
+  if (book.isOpen || sheets.id || race && (race.time || now() < race.t0)) return;
   sound.start();
   if (state === 'title' || state === 'shop') { newRun(true); return; }
   if (state === 'dead' || state === 'over') { if (time - endTime > 0.45) { newRun(true); cam.x = player.x + 3; } return; }
@@ -130,20 +193,27 @@ function doJump(c) {
 const tint = () => { const h = sky.pal.hs, k = 0.55 + sky.pal.hI * 0.35; return [k * (0.55 + h.r * 0.5), k * (0.5 + h.g * 0.45), k * (0.42 + h.b * 0.45)]; };
 
 const WHY = { trap: ['Snap!', 'The mousetrap got you.'], crate: ['Bonk!', 'That crate was solid.'], fork: ['Forked!', 'Stay low when the fork swings by.'], plat: ['Bonk!', 'Let go just before the edge.'], mover: ['Bonk!', 'Let go just before the edge.'], swing: ['So close!', 'Jump at the end to land on the swing.'], fall: ['Whoops!', 'A long way down, into soft clouds.'] };
+function tumble(kind) {
+  if (kind === 'fall') sound.play('whee');
+  else { hero.startTumble(); hero.impulse(-5); timeScale = 0.25; shake = 0.5; dust.burst(player.x + 0.6, player.y); sound.play(kind === 'trap' ? 'snap' : kind === 'fork' ? 'clang' : 'bonk'); }
+}
 function die(kind) {
   if (state !== 'play') return;
   player.alive = false; player.fx = {}; state = 'dead'; endTime = time; lastDeath = kind; holding = false; sound.playing = false;
   if (kind === 'fall') { const g = level.gates.find((o) => o.kind === 'swing' && player.x > o.x0 - 1 && player.x < o.hx + 14); if (g) kind = 'swing'; }
   if (kind === 'trap' || kind === 'fork') book.find('cat');
+  if (race) { race.falls++; sound.playing = true; if (kind === 'swing') lastDeath = kind = 'fall'; tumble(kind); return; }
   lastWhy = kind; if (kind === 'swing') lastDeath = kind = 'fall';
-  if (kind === 'fall') sound.play('whee');
-  else { hero.startTumble(); hero.impulse(-5); timeScale = 0.25; shake = 0.5; dust.burst(player.x + 0.6, player.y); sound.play(kind === 'trap' ? 'snap' : kind === 'fork' ? 'clang' : 'bonk'); }
+  tumble(kind);
   const s = score(); if (s > best) { best = s; store.set('best', best); }
   shop.earn(player.cheese); dayBest = record.best; if (today) recordDaily(s);
 }
 let dayBest = 0, lastWhy = '';
 function showOver() {
-  state = 'over'; const s = score(), top = s > bestAtStart && bestAtStart > 0, [title, tip] = WHY[lastWhy]; let detail = top ? 'New best score!' : tip;
+  state = 'over'; const s = score(), rank = document.getElementById('rank'), mine = level;
+  rank.hidden = !!online.me || s < 100; rank.textContent = 'Make an account to get on the leaderboard'; rank.onclick = () => openAccount('join');
+  online.endRun(Math.floor(Math.max(0, player.far, player.x)), player.cheese).then((r) => { if (!r?.rank || level !== mine || state !== 'over') return; rank.hidden = false; rank.textContent = r.day ? `You\u2019re number ${r.rank} today` : `You\u2019re number ${r.rank} in the world`; rank.onclick = () => openBoard(r.day ? 'today' : 'best'); });
+  const top = s > bestAtStart && bestAtStart > 0, [title, tip] = WHY[lastWhy]; let detail = top ? 'New best score!' : tip;
   if (today) { ui.text('oday', `Daily challenge, ${today.label}`); detail = bonus ? `You beat today\u2019s goal! +${bonus} bonus cheese.` : !record.won ? `${today.goal - s} more to beat today\u2019s goal.` : s > dayBest ? 'Your best score today!' : `Your best today is ${record.best}.`; }
   ui.over({ title, score: s, detail, earned: player.cheese + bonus }); show('over'); sound.play(top || bonus ? 'best' : 'over');
 }
@@ -153,11 +223,13 @@ function showWeather() { ui.weather(israelTime(), weather.target(), weather.forc
 // Space rolls, unless someone is moving through the buttons with the keyboard.
 const onButton = () => state !== 'play' && document.activeElement?.matches('button:focus-visible') && !document.activeElement.dataset.roll;
 addEventListener('keydown', (e) => {
+  if (sheets.id) { if (e.code === 'Escape') sheets.close(); else if (e.code === 'Space' && !e.target.closest?.('input, button')) e.preventDefault(); return; }
   if (e.code === 'Space' && onButton()) return;
   if (book.isOpen && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (e.code === 'Escape') { book.close(); return; }
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) book.turn(e.code === 'ArrowLeft' ? -1 : 1); return; }
   }
+  if (e.code === 'Escape' && race) { newRun(false); return; }
   if (e.code === 'Escape' && (state === 'shop' || (state === 'title' && today))) { newRun(false); return; }
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(); }
   else if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
@@ -165,12 +237,16 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyM') toggleMute();
 });
 addEventListener('keyup', (e) => { if (e.code === 'Space' && !onButton()) { e.preventDefault(); release(); } });
-addEventListener('pointerdown', (e) => { if ((e.target.closest('button, .panel, #daily, #story') && !e.target.closest('[data-roll]')) || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); press(); });
+addEventListener('pointerdown', (e) => { if ((e.target.closest('button, .panel, #daily, #story, .sheetbox') && !e.target.closest('[data-roll]')) || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); press(); });
 addEventListener('pointerup', release); addEventListener('pointercancel', release); addEventListener('blur', () => { holding = false; charge = 0; });
-addEventListener('contextmenu', (e) => e.preventDefault());
+addEventListener('contextmenu', (e) => { if (!e.target.closest?.('input')) e.preventDefault(); });
 function toggleMute() { sound.start(); sound.setMuted(!sound.muted); store.set('muted', sound.muted); ui.muted(sound.muted); }
 for (const b of document.querySelectorAll('[data-shop]')) b.addEventListener('click', openShop);
 for (const b of document.querySelectorAll('[data-daily]')) b.addEventListener('click', openDaily);
+for (const b of document.querySelectorAll('[data-race]')) b.addEventListener('click', openRace);
+for (const b of document.querySelectorAll('[data-board]')) b.addEventListener('click', () => openBoard());
+document.getElementById('me').addEventListener('click', () => openAccount());
+document.getElementById('quit').addEventListener('click', () => { if (race) newRun(false); });
 document.getElementById('dback').addEventListener('click', () => { if (state === 'title') newRun(false); });
 document.getElementById('free').addEventListener('click', () => { if (state !== 'over') return; today = null; newRun(true); cam.x = player.x + 3; });
 document.getElementById('share').addEventListener('click', async (e) => {
@@ -179,7 +255,7 @@ document.getElementById('share').addEventListener('click', async (e) => {
   setTimeout(() => { b.textContent = 'Copy my score'; }, 2000);
 });
 // A mouse or touch click must not leave a button holding on to the space bar.
-addEventListener('click', (e) => { if (e.detail) document.activeElement?.blur(); });
+addEventListener('click', (e) => { if (e.detail && !document.activeElement?.matches('input')) document.activeElement?.blur(); });
 document.getElementById('mute').addEventListener('click', (e) => { toggleMute(); if (e.detail) e.currentTarget.blur(); });
 document.addEventListener('visibilitychange', () => { if (!sound.ctx) return; if (document.hidden) sound.ctx.suspend(); else sound.ctx.resume(); });
 
@@ -234,7 +310,9 @@ function frame(now) {
   requestAnimationFrame(frame);
   const raw = (now - last) / 1000; last = now; if (raw < 0.2) tuneDetail(raw * 1000);
   if (detail > 3 && ++frameNo % 2) renderer.shadowMap.needsUpdate = true;
-  tick(Math.min(raw, 1 / 20)); composer.render();
+  // In a race the clock is real, so a slow screen catches up instead of slowing down.
+  let left = Math.min(raw, race ? 0.3 : 0.05); do { tick(Math.min(left, 0.05)); left -= 0.05; } while (left > 0.001);
+  composer.render();
 }
 function tick(real) {
   timeScale += (1 - timeScale) * Math.min(1, real * 2.2); time += real;
@@ -245,7 +323,7 @@ function tick(real) {
 
   if (state === 'play' && pageT > 0 && !(player.ride && !player.ride.through) && (pageT -= real) <= 0) { ui.toast('New story page!'); sound.play('good'); }
   if (state === 'play') {
-    const n = Math.max(1, Math.ceil(dt * 100)), events = [];
+    const n = race && now() < race.t0 ? 0 : Math.max(1, Math.ceil(dt * 100)), events = [];
     for (let i = 0; i < n && player.alive; i++) {
       runTime += dt / n; level.update(runTime); step(player, level, dt / n, events);
       if (buffered) { if (player.ground) doJump(buffered.c); else if ((buffered.t -= dt / n) < 0) buffered = null; }
@@ -263,6 +341,7 @@ function tick(real) {
     }
     const pace = speedAt(player.x) / START_SPEED; ui.speed(pace * rush); sound.pace = (1 + (pace - 1) * 0.28) * (0.5 + rush * 0.5);
     if (pace >= faster + 0.25 && !player.ride) { faster += 0.25; ui.toast(faster % 0.5 ? 'Faster!' : `${faster.toFixed(1)}\u00d7 speed!`); sound.play('faster'); }
+    if (race && !race.time && player.x >= level.finishX) finishRace();
     level.generate(player.x + 95); level.prune(player.x - 32); world.sync();
     const near = level.solids.find((s) => s.x1 > player.x - 6), low = near ? near.top : 0;
     if (state === 'play' && !player.ride && player.y < low - 5.5) die('fall');
@@ -279,7 +358,7 @@ function tick(real) {
       hero.lookY = shopTab === 'sweater' ? -1.15 : -0.72; level.generate(player.x + 40); level.prune(player.x - 32); world.sync();
     }
     if (state !== 'over') sound.pace = 1;
-    if (state === 'dead') { if (lastDeath === 'fall') { player.vy -= 24 * dt; player.x += player.vx * dt; player.y += player.vy * dt; player.spin -= dt * 5; } if (time - endTime > (lastDeath === 'fall' ? 0.75 : 0.95)) showOver(); }
+    if (state === 'dead') { if (lastDeath === 'fall') { player.vy -= 24 * dt; player.x += player.vx * dt; player.y += player.vy * dt; player.spin -= dt * 5; } if (time - endTime > (lastDeath === 'fall' ? 0.75 : 0.95)) { if (race) backOn(); else showOver(); } }
     if (state === 'over' && lastDeath === 'fall') { player.vy -= 24 * dt; player.y = Math.max(player.y + player.vy * dt, -90); }
   }
 
@@ -289,14 +368,14 @@ function tick(real) {
   if (!hero.tumble) hero.wheel.rotation.z = player.spin + (state === 'title' ? Math.sin(time * 1.1) * 0.07 : 0);
   hero.root.rotation.z = state === 'title' ? Math.sin(time * 1.1) * -0.025 : player.ride?.turn ?? 0;
   for (const m of hero.skinMats) m.emissiveIntensity = 0.05 + sky.night * 0.1;
-  hero.update(dt, time, { speed: player.vx, vy: player.vy, grounded: grounded || state === 'title', charge: holding ? charge : 0, idle: state === 'title', dead: !player.alive && lastDeath !== 'fall' });
+  const held = race && now() < race.t0; hero.update(dt, time, { speed: held ? 0 : player.vx, vy: player.vy, grounded: grounded || state === 'title', charge: holding ? charge : 0, idle: state === 'title' || held, dead: !player.alive && lastDeath !== 'fall' });
 
-  moveCameraAfterSky(real);
+  if (race) runRace(real); moveCameraAfterSky(real); if (race) nameTag();
   world.update(dt, runTime + (state === 'over' || state === 'dead' ? time - endTime : 0), sky.s.wind);
   mats.setWeather(sky.wet, sky.night); mats.puff.color.copy(sky.pal.cl).lerp(new THREE.Color(1, 1, 1), 0.35);
   if (sky.s.rain > 0.05) for (splashT += dt * sky.s.rain * 75; splashT > 1; splashT--) { const s = level.solids[Math.floor(Math.random() * level.solids.length)], x = lerp(s.x0, s.x1, Math.random()); if (Math.abs(x - cam.x) < 18 && s.type !== 'crate') dust.splash(x, s.top); }
   shade.copy(sky.pal.hs).multiplyScalar(0.55 * sky.pal.hI).add(sunny.copy(sky.pal.sun).multiplyScalar(0.18 * sky.pal.sunI)); for (const c of ['r', 'g', 'b']) shade[c] = Math.min(1, shade[c]);
-  trail.update(dt, player.x, player.y, state === 'title' ? 0 : player.vx, state === 'play' || state === 'shop' || state === 'title' ? 1 : 0, renderer.domElement.height * 1.55, shade);
+  trail.update(dt, player.x, player.y, state === 'title' || held ? 0 : player.vx, state === 'play' || state === 'shop' || state === 'title' ? 1 : 0, renderer.domElement.height * 1.55, shade);
   dust.update(dt, renderer.domElement.height * 1.55);
   bloom.strength = lerp(0.3, 0.62, sky.night) + sky.u.uGold.value * sky.u.uSunVis.value * 0.12;
 
@@ -307,9 +386,22 @@ function tick(real) {
   sound.night = sky.night; sound.ambience({ rain: sky.s.rain, wind: sky.s.wind, rolling: grounded && state === 'play' ? 1 : 0 });
   if ((clockT -= real) < 0) { clockT = 1; showWeather(); if (today && state === 'title') { today = challenge(); loadRecord(); ui.daily(today, record, timeLeft(), WEDGE); } }
 }
+const nameTagAt = new THREE.Vector3();
+function runRace(real) {
+  const t = now(), left = race.t0 - t, n = Math.max(0, Math.ceil(left));
+  if (n < race.shown) { race.shown = n; if (n > 0 && n <= 3) { ui.toast(String(n)); sound.play('pick'); } else if (n === 0) { ui.toast('Go!'); sound.play('good'); hero.impulse(-3); } }
+  if (race.brie && left < 0) { rival.hear(race.brie.advance(-left), t); if (race.brie.time && !race.their) { race.their = race.brie.time; if (race.time) raceCard(); else ui.toast(`${race.rival.name} finished!`); } }
+  if (line && left < 0 && t - race.sent > 0.09) { race.sent = t; line.send({ t: 'pos', x: Math.round(player.x * 100) / 100, y: Math.round(Math.max(-60, player.y) * 100) / 100, r: Math.round((player.ride?.turn ?? 0) * 100) / 100, g: player.ground || player.ride?.phase === 'ramp' ? 1 : 0, d: state === 'dead' ? lastDeath === 'fall' ? 2 : 1 : 0 }); }
+  rival.update(real, t, time + 1.7, cam.x); if (race.card > 0 && (race.card -= real) <= 0) raceCard();
+  ui.race(player.x / level.race, rival.ahead / level.race, race.time ? race.time : Math.max(0, -left), race.time && race.their ? race.time <= race.their : player.x >= rival.ahead);
+}
+function nameTag() {
+  const e = document.getElementById('rname'), p = nameTagAt.set(rival.x, rival.y + R + 1.95, -1.05).project(camera); e.style.opacity = rival.root.visible && !race.card && !sheets.id && Math.abs(p.x) < 1.1 ? 1 : 0;
+  e.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(0.5 - p.y * 0.5) * innerHeight}px) translate(-50%, -100%)`;
+}
 // The sky sets the fog first; the camera then shifts it by its own distance.
 function moveCameraAfterSky(real) { sky.update(real, time, camera, player.alive ? player : { x: player.x, y: cam.y }, renderer.domElement.height * 1.55); moveCamera(real); }
 
-ui.muted(sound.muted); newRun(false); if (location.hash === '#daily') openDaily(); idle(warmUp); cam.x = player.x - (innerWidth > innerHeight ? 2.15 : 0);
-if (location.hash === '#debug') window.cheeseRoller = { get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, shop, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, cam, setLand, over: () => { die('trap'); endTime -= 9; showOver(); }, jobs, get time() { return runTime; }, get today() { return today; }, get record() { return record; }, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
+ui.muted(sound.muted); online.hooks.changed(); newRun(false); woolly(); online.begin(); if (location.hash === '#daily') openDaily(); followLink(); idle(warmUp); cam.x = player.x - (innerWidth > innerHeight ? 2.15 : 0);
+if (location.hash === '#debug') window.cheeseRoller = { get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, shop, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, cam, setLand, over: () => { die('trap'); endTime -= 9; showOver(); }, jobs, get time() { return runTime; }, get race() { return race; }, get rival() { return rival; }, online, sheets, raceBrie, backOn, set clock(f) { now = f; }, get today() { return today; }, get record() { return record; }, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
 requestAnimationFrame(frame);

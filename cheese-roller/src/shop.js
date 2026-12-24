@@ -9,14 +9,18 @@ export class Shop {
   // hooks: { wear(kind, item), tab(kind), thumb(kind, item) => image url, sound(name) }
   constructor(store, hooks) {
     this.store = store; this.hooks = hooks; this.lists = { cheese: CHEESES, sweater: SWEATERS }; this.tab = 'cheese';
-    this.wallet = Math.max(0, Number(store.get('wallet', 0)) || 0);
-    const saved = store.get('owned', []); this.owned = new Set(Array.isArray(saved) ? saved : []); this.owned.add('swiss').add('scarf');
-    this.on = { cheese: 'swiss', sweater: 'scarf' }; const worn = store.get('worn', {});
-    for (const k of ['cheese', 'sweater']) if (this.find(k, worn?.[k]) && this.owned.has(worn[k])) this.on[k] = worn[k];
-    this.look = { ...this.on }; this.thumbs = {};
+    this.thumbs = {}; this.load();
     for (const k of ['cheese', 'sweater']) $(`tab-${k}`).addEventListener('click', () => this.show(k));
     $('items').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) this.pick(b.dataset.id); });
     $('buy').addEventListener('click', () => this.buy());
+  }
+  // Reads what is saved. Runs again when an account's progress arrives.
+  load() {
+    const { store } = this; this.wallet = Math.max(0, Number(store.get('wallet', 0)) || 0);
+    const saved = store.get('owned', []); this.owned = new Set(Array.isArray(saved) ? saved : []); this.owned.add('swiss').add('scarf');
+    this.on = { cheese: 'swiss', sweater: 'scarf' }; const worn = store.get('worn', {});
+    for (const k of ['cheese', 'sweater']) if (this.find(k, worn?.[k]) && this.owned.has(worn[k])) this.on[k] = worn[k];
+    this.look = { ...this.on };
   }
   find(kind, id) { return this.lists[kind].find((i) => i.id === id); }
   save() { this.store.set('wallet', this.wallet); this.store.set('owned', [...this.owned]); this.store.set('worn', this.on); }

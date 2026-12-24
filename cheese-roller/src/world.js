@@ -81,12 +81,25 @@ export class World {
     const L = this.level, alive = new Set();
     const need = (list, make) => { for (const o of list) { alive.add(o.id); if (!this.views.has(o.id)) { const v = { obj: make(o), data: o }; this.views.set(o.id, v); this.scene.add(v.obj); } } };
     need(L.solids, (s) => (s.type === 'crate' ? this.crate(s) : this.platform(s)));
-    need(L.traps, (t) => this.trap(t)); need(L.forks, (f) => this.fork(f)); need(L.cheeses, (c) => this.pickup(c)); need(L.powers, (p) => this.power(p)); need(L.gates, (g) => this.gate(g));
+    need(L.traps, (t) => this.trap(t)); need(L.forks, (f) => this.fork(f)); need(L.cheeses, (c) => this.pickup(c)); need(L.powers, (p) => this.power(p)); need(L.gates, (g) => this.gate(g)); need(L.lines, (l) => this.line(l));
     for (const [id, v] of this.views) if (!alive.has(id)) this.drop(id, v);
   }
 
   mesh(geo, mat, p, s, cast = true) {
     const o = new THREE.Mesh(geo, mat); o.position.set(...p); if (s) o.scale.set(...s); o.castShadow = cast; o.receiveShadow = true; return o;
+  }
+
+  // The finish line: a banner between two posts, and a chequered strip across the boards.
+  line(l) {
+    const g = new THREE.Group(), c = document.createElement('canvas'), W = c.width = 1024, H = c.height = 256, x = c.getContext('2d'), n = 32, q = W / n;
+    x.fillStyle = '#fff8ea'; x.fillRect(0, 0, W, H); x.fillStyle = '#33201a'; for (let i = 0; i < n; i++) for (const j of [0, 1, 6, 7]) if ((i + j) % 2) x.fillRect(i * q, j * q, q, q);
+    x.font = '900 118px ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = '#e0453c'; x.fillText('FINISH', W / 2, H / 2 + 6, W * 0.8);
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const m = new THREE.MeshStandardMaterial({ map: t, roughness: 0.8, side: THREE.DoubleSide }), post = this.lands.of[l.w].beam;
+    const flag = this.mesh(new THREE.BoxGeometry(5, 1.25, 0.06), m, [0, 4.35, -1.5]); flag.userData.own = true; g.add(flag);
+    for (const s of [-2.6, 2.6]) g.add(this.mesh(new THREE.CylinderGeometry(0.12, 0.14, 5.3, 20), post, [s, 2.5, -1.5]), this.mesh(new THREE.SphereGeometry(0.24, 24, 18), this.m.scarf, [s, 5.25, -1.5]));
+    const dark = new THREE.MeshStandardMaterial({ color: '#33201a', roughness: 0.8 }), light = new THREE.MeshStandardMaterial({ color: '#fff8ea', roughness: 0.8 });
+    for (let i = 0; i < 2; i++) for (let j = 0; j < 7; j++) { const b = this.mesh(new THREE.BoxGeometry(0.42, 0.02, 0.4), (i + j) % 2 ? dark : light, [(i - 0.5) * 0.42, 0.012, (j - 3) * 0.4], null, false); b.userData.own = true; g.add(b); }
+    g.position.set(l.x, l.top, 0); return g;
   }
 
   platform(s) {

@@ -21,7 +21,12 @@
   <div id="wicon"></div>
   <div><div class="clock" id="clock">--:--</div><div class="wtext" id="wtext">Israel</div></div>
 </div>
+<button id="me" class="hud"></button>
+<button id="quit" class="hud" aria-label="Leave the race"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6 L18 18 M18 6 L6 18" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round"/></svg></button>
 <button id="mute" class="hud" aria-label="Mute sound"></button>
+
+<div id="racing" class="hud" aria-hidden="true"><div class="place"><b id="rplace">1st</b><span id="rclock">0:00.0</span></div><div class="track"><i id="rthem"></i><i id="rme"></i></div></div>
+<div id="rname" aria-hidden="true"></div>
 
 <div id="charge" aria-hidden="true"><i></i></div>
 
@@ -33,8 +38,10 @@
   <div class="foot">
     <p class="how">Hold to charge, let go to jump. Hold longer to jump higher.</p>
     <div class="row"><button class="go" id="play" data-roll="1"><kbd>Space</kbd><span class="k">to roll</span><span class="t">Tap to roll</span></button>
+    <button class="go duel" data-race="1">Race</button>
     <button class="go day" data-daily="1">Daily challenge</button>
     <button class="go alt" data-shop="1">Item shop</button>
+    <button class="go plain" data-board="1">Leaderboard</button>
     <button class="go plain" data-story="1">Story<b id="snew" hidden></b></button></div>
   </div>
 </div>
@@ -44,8 +51,10 @@
     <h3 class="if-day" id="oday"></h3><h2 id="why">Oh, crumbs!</h2>
     <div class="final" id="final">0</div>
     <p id="detail"></p>
+    <button id="rank" class="textlink" hidden></button>
     <div class="bank"><svg viewBox="0 0 24 24" class="wedge"><path d="M2 15 L19 5 Q22 9 22 15 Z" fill="#ffd45a"/><path d="M2 15 H22 V20 Q22 21 21 21 H3 Q2 21 2 20 Z" fill="#ffb52e"/><circle cx="9" cy="18" r="1.6" fill="#d98a12"/><circle cx="16" cy="17.6" r="1.2" fill="#d98a12"/></svg><b id="earned">+0</b> this run<span class="wallet"><svg viewBox="0 0 24 24" class="wedge"><path d="M2 15 L19 5 Q22 9 22 15 Z" fill="#ffd45a"/><path d="M2 15 H22 V20 Q22 21 21 21 H3 Q2 21 2 20 Z" fill="#ffb52e"/><circle cx="9" cy="18" r="1.6" fill="#d98a12"/><circle cx="16" cy="17.6" r="1.2" fill="#d98a12"/></svg><b>0</b> to spend</span></div>
     <div class="row"><button class="go" id="again" data-roll="1"><kbd>Space</kbd><span class="k">to roll again</span><span class="t">Roll again</span></button>
+    <button class="go duel" data-race="1">Race</button>
     <button class="go day if-free" data-daily="1">Daily challenge</button>
     <button class="go day if-day" id="share">Copy my score</button>
     <button class="go alt" data-shop="1">Item shop</button>
@@ -69,6 +78,48 @@
     <div id="sleaf"><div id="spic"></div><div class="words" aria-live="polite"><h2 id="stitle"></h2><p id="stext"></p></div></div>
     <div class="turn"><button id="sprev" aria-label="Page before"><svg viewBox="0 0 24 24"><path d="M15 5 L8 12 L15 19"/></svg></button><span id="spage"></span><button id="snext" aria-label="Next page"><svg viewBox="0 0 24 24"><path d="M9 5 L16 12 L9 19"/></svg></button></div>
     <button class="go plain" id="sback">Back</button>
+  </div>
+</section>
+
+<section id="race" class="screen sheetbox" aria-label="Race">
+  <div class="card">
+    <h2 id="rtitle"></h2>
+    <div class="v-wait spin" aria-hidden="true"><svg viewBox="0 0 48 48"><circle cx="24" cy="24" r="20" fill="#ffc93c" stroke="#e88f14" stroke-width="4"/><circle cx="16" cy="17" r="4" fill="#dc8a12"/><circle cx="31" cy="15" r="3" fill="#dc8a12"/><circle cx="32" cy="30" r="5" fill="#dc8a12"/><circle cx="18" cy="33" r="3" fill="#dc8a12"/></svg></div>
+    <div class="v-invite" id="rroom"></div>
+    <div class="v-end" id="rtimes"></div>
+    <p id="rnote" role="status"></p>
+    <div class="row v-menu"><button class="go duel" id="rquick">Find a rival</button><button class="go day" id="rinvite">Invite a friend</button></div>
+    <form class="v-menu line" id="rform"><label for="rcode">Got a code?</label><input id="rcode" maxlength="4" autocomplete="off" autocapitalize="characters" spellcheck="false"><button class="go plain">Join</button></form>
+    <div class="row"><button class="go v-invite" id="rcopy">Copy the link</button><button class="go v-end" id="ragain">Rematch</button><button class="go day" id="rbrie" hidden>Race Grandma Brie</button><button class="go plain" id="rback">Back</button></div>
+  </div>
+</section>
+
+<section id="board" class="screen sheetbox" aria-label="Leaderboard">
+  <div class="card">
+    <h2>Leaderboard</h2>
+    <div class="tabs three" role="tablist"><button id="b-best" role="tab">Best run</button><button id="b-today" role="tab">Today</button><button id="b-wins" role="tab">Race wins</button></div>
+    <ol id="blist"></ol>
+    <p id="bnote" role="status"></p>
+    <div class="row"><button class="go" id="bjoin" hidden>Get on the list</button><button class="go plain" id="bback">Back</button></div>
+  </div>
+</section>
+
+<section id="account" class="screen sheetbox" aria-label="Account">
+  <div class="card">
+    <h2><bdi id="atitle"></bdi></h2>
+    <form class="v-form" id="aform">
+      <div class="tabs" role="tablist"><button type="button" id="a-login" role="tab">Log in</button><button type="button" id="a-join" role="tab">New account</button></div>
+      <label>Name<input id="aname" maxlength="14" autocomplete="username" autocapitalize="none" spellcheck="false"></label>
+      <label>Password<input id="apass" type="password" maxlength="200"></label>
+      <p id="ahint"></p><p id="aerror" class="error" role="alert"></p>
+      <button class="go" id="ago"></button>
+    </form>
+    <dl class="v-me"><div><dt>Best run</dt><dd id="abest"></dd></div><div><dt>Race wins</dt><dd id="awins"></dd></div></dl>
+    <div class="row v-me"><button class="go" id="aout">Log out</button></div>
+    <button class="textlink v-me" id="adel">Delete my account</button>
+    <form class="v-me line" id="dform" hidden><label for="dpass">Type your password to delete everything</label><input id="dpass" type="password" autocomplete="current-password"><button class="go alt" id="dgo">Delete</button></form>
+    <p id="derror" class="error v-me" role="alert"></p>
+    <button class="go plain" id="aback">Back</button>
   </div>
 </section>
 

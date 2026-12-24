@@ -4,7 +4,7 @@ A little mouse balances on a rolling wheel of cheese, under the real sky over Is
 
 ## Play
 
-You need [Node.js](https://nodejs.org) 18 or newer. There is nothing to install.
+You need [Node.js](https://nodejs.org) 18 or newer. There is nothing to install to play alone.
 
 ```bash
 cd cheese-roller && npm start
@@ -41,6 +41,23 @@ Roll or jump into a bubble to get its power for a few seconds.
 
 Names and times are in `src/powers.js`.
 
+## Races
+
+**Race** puts two players on the same new course. First over the finish line (about 500 metres) wins, and a fall only costs a few seconds.
+
+- **Find a rival** pairs you with whoever else is waiting. If nobody is, race Grandma Brie, the computer rival.
+- **Invite a friend** gives you a link and a four letter code.
+
+## Accounts and leaderboard
+
+An account is a name and a password, no email. It carries cheese, skins and story pages between devices and puts scores on the leaderboard (best run, today's challenge, race wins). Races are open to guests, but only races between two accounts count as wins. A lost password can't be recovered.
+
+These parts run on Netlify: `netlify/functions/api.mjs` (accounts and scores), `netlify/server/index.mjs` (live races) and `netlify/database/migrations` (the tables). To try them on your own computer, run `npm install` once with Node.js 22.12 or newer; `npm start` then runs them with a throwaway database.
+
+If you change the course rules in `src/logic.js`, run `node tools/make-rival.mjs` so Grandma Brie learns the new courses.
+
+To hide a rude name, add the word to `RUDE` in `netlify/lib/players.mjs`.
+
 ## Daily challenge
 
 One course a day, the same for everyone, changing at midnight in Israel. Beat the goal score for a one-time cheese bonus, and copy your score to send to friends. A link ending in `#daily` opens it directly.
@@ -58,4 +75,4 @@ To add or reprice an item, edit the lists in `src/skins.js` (cheeses) and `src/s
 
 - Weather comes from [Open-Meteo](https://open-meteo.com) every 10 minutes. Without it, the sky follows the real time in Israel and stays clear.
 - Every model, texture and sound is made in code. Three.js is included in `vendor/`.
-- `npm test` lets a robot player finish 25 long random courses and the next 30 daily challenges, to prove every gap can be cleared.
+- `npm test` lets a robot player finish 25 long random courses and the next 30 daily challenges, to prove every gap can be cleared. It also tests accounts, scores and races, which needs `npm install`.
