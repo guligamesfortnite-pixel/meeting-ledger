@@ -183,7 +183,7 @@ export class Sky {
   // What lies far below some worlds: a sea bed, lava, a grid of light or endless sand.
   floor() {
     this.floorU = { kind: { value: 0 }, t: this.u.uTime, cam: { value: 0 }, haze: { value: this.pal.haze }, near: { value: this.pal.near } };
-    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 84).rotateX(-Math.PI / 2).translate(0, 0, -30), new THREE.ShaderMaterial({ transparent: true, uniforms: this.floorU, extensions: { derivatives: true },
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 114).rotateX(-Math.PI / 2).translate(0, 0, -15), new THREE.ShaderMaterial({ transparent: true, uniforms: this.floorU, extensions: { derivatives: true },
       vertexShader: 'uniform float cam; varying vec2 v; varying float d; void main(){ vec4 p = modelMatrix * vec4(position, 1.); v = p.xz; vec4 m = viewMatrix * p; d = -m.z; gl_Position = projectionMatrix * m; }',
       fragmentShader: `uniform float kind, t; uniform vec3 haze, near; varying vec2 v; varying float d;
         float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }

@@ -223,3 +223,8 @@ body:not(.play) #fx { display: none; }
 @media (max-width: 760px) and (max-aspect-ratio: 1) { #pick { padding: 8px; } .panel2 { padding: 10px 10px 14px; border-radius: 24px; } .panel2 h2 { font-size: 21px; } #pickany { font-size: 15px; padding: 8px 14px; } #pickgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .world { border-radius: 14px; padding: 3px 3px 5px; } .world span { font-size: 12px; } }
 @media (max-height: 480px) { .panel2 { padding: 8px 12px 12px; border-radius: 22px; } .panel2 header { margin-bottom: 6px; } .panel2 h2 { font-size: 19px; } #pickany { font-size: 14px; padding: 6px 14px; } #pickgrid { gap: 7px; } .world svg { aspect-ratio: 2.1; } .world { gap: 2px; padding: 3px 3px 4px; } .world span { font-size: 11.5px; } }
 @media (prefers-reduced-motion: reduce) { .panel2, .world { transition: none; } }
+/* The host puts a badge in the bottom right corner. The cards stay clear of it. */
+:root:has(#nl-badge-frame) .panel2 { display: flex; flex-direction: column-reverse; padding-bottom: 14px; }
+:root:has(#nl-badge-frame) .panel2 header { justify-content: flex-start; gap: 20px; margin: 14px 0 0; min-height: 44px; }
+@media (max-width: 760px) and (max-aspect-ratio: 1) { :root:has(#nl-badge-frame) .panel2 { display: block; padding-bottom: 66px; } :root:has(#nl-badge-frame) .panel2 header { justify-content: space-between; margin: 0 0 12px; min-height: 0; } }
+@media (max-height: 480px) and (min-aspect-ratio: 1) { :root:has(#nl-badge-frame) .panel2 { padding-bottom: 8px; } :root:has(#nl-badge-frame) .panel2 header { margin-top: 9px; } }
