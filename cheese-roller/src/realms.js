@@ -29,16 +29,16 @@ export const REALMS = [
     fixed: true, force: night, moon: 0, stars: 0.6, sunI: 2.1, hI: 1.75, fx: 6, floor: 5, sea: 0, flakes: [190, '#d8ff7a', 'fireflies'],
     tint: { top: ['#062a35'], mid: ['#0f5f5c'], low: ['#8fe6a0'], haze: ['#2b8c78'], near: ['#0b332f'], far: ['#1f6f62'], sun: ['#e6ffd0'], hs: ['#a8ffe0'], hg: ['#5fd08a'], cl: ['#8fe0c0'], cs: ['#1a5a50'] } } },
   { name: 'Thunder Isles', glow: '#8fd0ff', key: 6, hills: 'spires', hillGlow: [2.4, 2.0, 1.0], look: {
-    fixed: true, force: { ...night, storm: 0.85, rain: 0.35, overcast: 0.25, cloud: 0.35, wind: 22 }, moon: 0, stars: 0, sunI: 1.7, hI: 1.15, fx: 7, floor: 6, sea: 0.25,
+    fixed: true, force: { ...night, storm: 0.85, rain: 0.35, overcast: 0.25, cloud: 0.35, wind: 22 }, moon: 0, stars: 0, sunI: 1.7, hI: 1.15, bloom: 0.3, fx: 7, floor: 6, sea: 0.25,
     tint: { top: ['#141d3a'], mid: ['#34507e'], low: ['#a8cfe4'], haze: ['#5a7ea2'], near: ['#26364f'], far: ['#50709a'], sun: ['#eef6ff'], hs: ['#bcd8ff'], hg: ['#7f9cc0'], cl: ['#9fb6d4'], cs: ['#34435f'] } } },
   { name: 'Dino Valley', glow: '#a8f05a', key: 7, hills: 'jungle', hillGlow: [2.2, 1.7, 0.5], look: {
-    fixed: true, force: { ...night, cloud: 0.12 }, moon: 0, stars: 0, sunI: 3, hI: 1.45, fx: 8, floor: 7, sea: 0, flakes: [70, '#9be04a', 'leaves'],
+    fixed: true, bloom: 0.3, force: { ...night, cloud: 0.12 }, moon: 0, stars: 0, sunI: 3, hI: 1.45, fx: 8, floor: 7, sea: 0, flakes: [70, '#9be04a', 'leaves'],
     tint: { top: ['#2f9ad8'], mid: ['#86d6e6'], low: ['#fff0b0'], haze: ['#b6dfae'], near: ['#2c6b3c'], far: ['#74b877'], sun: ['#fff2cc'], hs: ['#d8f4ff'], hg: ['#a8cf72'], cl: ['#ffffff'], cs: ['#a8c8c0'] } } },
   { name: 'Haunted Hollow', glow: '#a5ff6a', key: -4, hills: 'haunted', hillGlow: [2.9, 1.5, 0.25], look: {
     fixed: true, force: night, moon: 0, stars: 0.8, sunI: 2.1, hI: 1.6, fx: 9, floor: 8, sea: 0, flakes: [70, '#8dffb4', 'fireflies'],
     tint: { top: ['#150b30'], mid: ['#3a2068'], low: ['#8a62b8'], haze: ['#4a3a78'], near: ['#160e2a'], far: ['#3d2c66'], sun: ['#e4e8ff'], hs: ['#b8a8ff'], hg: ['#6fcf8a'], cl: ['#7a68b0'], cs: ['#261a48'] } } },
   { name: 'The Toy Box', glow: '#ff8fb0', key: 5, hills: 'blocks', hillGlow: [2.4, 1.9, 0.8], look: {
-    fixed: true, force: night, moon: 0, stars: 0, sunI: 2, hI: 1.05, fx: 10, floor: 9, sea: 0, flakes: [90, null],
+    fixed: true, force: night, moon: 0, stars: 0, sunI: 2, hI: 1.05, bloom: 0.26, fx: 10, floor: 9, sea: 0, flakes: [90, null],
     tint: { top: ['#5fb0f0'], mid: ['#9ad4fa'], low: ['#ffeec8'], haze: ['#ffdcc4'], near: ['#e8837a'], far: ['#f7b98c'], sun: ['#fff4dc'], hs: ['#e8f4ff'], hg: ['#ffc8a0'], cl: ['#ffffff'], cs: ['#d8c8d8'] } } },
 ];
 
