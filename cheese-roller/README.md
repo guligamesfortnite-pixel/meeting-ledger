@@ -13,15 +13,20 @@ cd cheese-roller && npm start
 The game opens in your browser (or go to http://localhost:5173).
 
 - **Space**, touch or mouse: hold to charge, let go to jump. Hold longer to jump higher and farther.
+- **Left and right arrows** (or A and D, or a swipe): steer on the mountain roads.
 - **1-6**: try a sky (sunny, sunset, night, cloudy, rain, storm). **0** returns to the live sky.
 - **M**: sound on or off.
 - The longer you roll, the faster the cheese gets.
 
 ## Worlds
 
-Milestones wait at 250, 550, 900 and 1300 metres, then every 450. Each one throws you through a portal into another world. You start on The Boardwalk; nine others follow in a random order: Snowy Peaks, Candy Land, Crystal Cave, Cheese Moon, The Sunken City, Dragonfire Peak, Clockwork City, Neon Nights and The Golden Sands.
+Milestones wait at 250, 550, 900 and 1300 metres, then every 450. Each one throws you through a portal into another world. You start on The Boardwalk; fourteen others follow in a random order: Snowy Peaks, Candy Land, Crystal Cave, Cheese Moon, The Sunken City, Dragonfire Peak, Clockwork City, Neon Nights, The Golden Sands, Whispering Woods, Thunder Isles, Dino Valley, Haunted Hollow and The Toy Box.
 
-The last five are the busiest. Each has its own sky and floor, small moving islands, creatures or machines, and one giant artifact: a trident, a rune sword, a star machine, a mouse made of light and a pyramid that comes apart. Colours, boardwalks and islands are in `src/realms.js`, the big things in `src/wonders.js`.
+The last ten are the busiest. Each has its own sky and floor, small moving islands, creatures or machines, and one giant artifact, such as a trident, a pyramid that comes apart or a talking tree. Colours and boardwalks are in `src/realms.js`, the islands there and in `src/isles.js`, the big things in `src/wonders.js` and `src/marvels.js`.
+
+### The two mountains
+
+The first or second portal opens on a mountain instead, the other mountain comes two portals later, and after that every third portal is one. There the camera swings behind the mouse, who rolls up **Mouse King Mountain** or down **Yeti Run** on a winding road with three lanes: steer around rocks, boulders, snowmen and penguins, jump over logs, fences and gaps, and fly off the glowing jump pads. A cave at the end leads back to the boardwalks. Races have no mountains. The rules are in `src/road.js`, the scenery in `src/mountain.js`.
 
 The ground is random too: gaps, heights, traps, stairs and stepping stones are new every run, and so are the hills. Only the daily challenge gives everyone the same course and the same order of worlds.
 
@@ -32,7 +37,7 @@ Names, colours and scenery are in `src/lands.js`; the ramps, swings and flights 
 
 ## Story
 
-The **Story** button opens a book of seventeen pages. Three are open from the start; the rest turn up the first time you reach a world, catch a swing, touch a bubble, get a sweater, or meet a trap or fork. Find them all to open the last one. The words and pictures are in `src/lore.js`; the full story is in `LORE.md`.
+The **Story** button opens a book of twenty-four pages. Three are open from the start; the rest turn up the first time you reach a world, catch a swing, touch a bubble, get a sweater, or meet a trap or fork. Find them all to open the last one. The words and pictures are in `src/lore.js`; the full story is in `LORE.md`.
 
 ## Powers
 

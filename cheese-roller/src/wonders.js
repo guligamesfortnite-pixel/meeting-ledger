@@ -1,15 +1,16 @@
 // The big things behind the newer worlds: one ancient artifact in each, and the creatures and machines that live there.
 import * as THREE from 'three';
 import { ball, box, build, cone, crystal, fade, flat, gear, join, rock, tip, torus, tube } from './parts.js';
+import { MARVELS } from './marvels.js';
 import { taper } from './shapes.js';
 
 const PI = Math.PI, sin = Math.sin, cos = Math.cos, V = (p) => p.map((q) => new THREE.Vector2(...q));
 const ringOf = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * PI * 2, i));
 const M = new THREE.Matrix4(), Q = new THREE.Quaternion(), E = new THREE.Euler(), A = new THREE.Vector3(), B = new THREE.Vector3(), col = new THREE.Color();
 // Many copies of one shape. set(i, [x, y, z], size, [rx, ry, rz]) moves one of them.
-function crowd(geo, mat, n, colors) {
+export function crowd(geo, mat, n, colors) {
   const o = new THREE.InstancedMesh(geo, mat, n); o.frustumCulled = false; if (colors) for (let i = 0; i < n; i++) o.setColorAt(i, col.set(colors[i % colors.length]));
-  o.put = (i, p, s, r) => o.setMatrixAt(i, M.compose(A.set(...p), Q.setFromEuler(E.set(...(r ?? [0, 0, 0]))), typeof s === 'number' ? B.setScalar(s) : B.set(...s))); return o;
+  o.put = (i, p, s, r) => o.setMatrixAt(i, M.compose(A.set(...p), Q.setFromEuler(r ? E.set(r[0], r[1], r[2], r[3] ?? 'XYZ') : E.set(0, 0, 0, 'XYZ')), typeof s === 'number' ? B.setScalar(s) : B.set(...s))); return o;
 }
 const lathe = (pts, n = 40) => new THREE.LatheGeometry(V(pts), n);
 // A small fish that swims along x.
@@ -17,6 +18,7 @@ const fishGeo = () => join([[ball, '#ffffff', [0, 0, 0], [0.42, 0.2, 0.11]], [fl
 
 // Each entry is { rig or make, and then either every/off/y/z (repeated along the way, far enough apart to be moved unseen) for something that stands still, or fly(o, t, cam) for something that travels }.
 const CAST = {
+  ...MARVELS,
   5: () => {
     const jelly = (c, d) => ({ shine: [[new THREE.SphereGeometry(1, 28, 14, 0, PI * 2, 0, PI * 0.56), c, [0, 0, 0], [1, 0.85, 1]], [torus(0.97, 0.06), d, [0, -0.16, 0], 1, [PI / 2, 0, 0]], [ball, '#ffffff', [0, 0.2, 0], [0.4, 0.25, 0.4]]], kids: ringOf(8, (a, i) => ({ shine: [[taper([[0, 0, 0], [0.12, -0.8, 0], [-0.12, -1.6, 0], [0.08, -2.5 - (i % 3) * 0.5, 0]], (f) => 0.06 * (1 - f * 0.8), 14, 8), i % 2 ? c : d]], at: [cos(a) * 0.66, -0.1, sin(a) * 0.66], move: (o, t) => { o.rotation.z = sin(t * 1.7 + i) * 0.2; o.rotation.x = cos(t * 1.5 + i * 2) * 0.16; } })) });
     const whale = { toy: [[taper([[4.6, 0.1, 0], [3, 0.1, 0], [0.5, 0, 0], [-2.4, 0.15, 0], [-4.4, 0.4, 0]], (f) => 0.02 + 1.7 * Math.pow(sin(PI * Math.min(1, 0.004 + f * 0.95)), 0.55) * (1 - f * 0.34), 50, 32), '#3f7fc0'], [taper([[4.4, -0.32, 0], [2.6, -0.42, 0], [0.2, -0.42, 0], [-2.2, -0.05, 0]], (f) => 0.02 + 1.42 * Math.pow(sin(PI * Math.min(1, 0.004 + f * 0.95)), 0.55) * (1 - f * 0.34), 40, 28), '#d9eef8'], ...[-1, 1].flatMap((s) => [[ball, '#ffffff', [2.7, 0.2, s * 1.5], [0.2, 0.2, 0.1]], [ball, '#10182a', [2.76, 0.2, s * 1.57], [0.12, 0.13, 0.08]]]), ...Array.from({ length: 14 }, (_, i) => [ball, '#7fb0dc', [3.2 - i * 0.42, 1.25 + sin(i * 2.7) * 0.18, 0.55 + sin(i * 5) * 0.3], 0.07 + (i % 3) * 0.03])],

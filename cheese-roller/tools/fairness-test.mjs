@@ -9,7 +9,7 @@ const days = Number(process.argv[4] ?? 30), skip = Number(process.argv[5]) || 0;
 // Random courses, then the daily challenges from today on.
 const courses = [...Array.from({ length: seeds }, (_, i) => [`seed ${i + 1}`, (i + 1) * 7919]), ...Array.from({ length: days }, (_, i) => { const c = challenge(new Date(Date.now() + (i + skip) * 864e5)); return [c.day, c.seed]; })];
 let failed = 0; const powers = {}; let blocked = 0; const shapes = { up: 0, down: 0, stones: 0 }, orders = new Set(); let tight = 0;
-const gates = { ramp: 0, swing: 0 };
+const gates = { ramp: 0, swing: 0 }, roads = { up: 0, down: 0 }, rows = {};
 const seen = { crate: 0, mover: 0, plat: 0, trap: 0, fork: 0 };
 for (const [name, seed] of courses) {
   const lvl = new Level(seed);
@@ -24,7 +24,7 @@ for (const [name, seed] of courses) {
     }
     for (const o of lvl.traps) if (!counted.has(o.id)) { counted.add(o.id); seen.trap++; }
     for (const o of lvl.forks) if (!counted.has(o.id)) { counted.add(o.id); seen.fork++; }
-    for (const o of lvl.gates) if (!counted.has(o.id)) { counted.add(o.id); gates[o.kind]++; route.push(o.to); }
+    for (const o of lvl.gates) if (!counted.has(o.id)) { counted.add(o.id); gates[o.kind]++; route.push(o.to); if (o.road) { roads[o.road.down ? 'down' : 'up']++; for (const r of o.road.rows) rows[r.kind] = (rows[r.kind] ?? 0) + 1; } }
     for (const o of lvl.powers) if (!counted.has(o.id)) {
       counted.add(o.id); powers[o.kind] = (powers[o.kind] ?? 0) + 1;
       if (!lvl.solids.some((s) => s.type === 'plat' && o.x > s.x0 + 2 && o.x < s.x1 - 2 && o.y > s.top) || lvl.solids.some((s) => s.type === 'crate' && o.x > s.x0 - 1.5 && o.x < s.x1 + 1.5)) blocked++;
@@ -66,7 +66,7 @@ for (let seed = 1; seed <= 12; seed++) {
 console.log(`milestones met: ${gates.ramp} ramps, ${gates.swing} swings. Jumps that reached the next world: ${caught}/${caught + missed}; swings caught without jumping: ${rolled}`);
 console.log(`courses finished: ${courses.length - failed}/${courses.length} (${metres} m each, ${days} of them daily challenges)`);
 console.log('terrain shapes:', shapes, `too tight: ${tight}; different world orders: ${orders.size}`);
-console.log(`obstacles met:`, seen);
+console.log(`obstacles met:`, seen, 'mountain roads:', roads, 'rows on them:', rows);
 console.log('powers placed:', powers, `in a bad spot: ${blocked}`);
 console.log(`first 20 s cleared with quick taps: ${200 - easyFails}/200`);
 console.log(`speed: start ${speedAt(0).toFixed(1)}, at ${metres} m ${speedAt(metres).toFixed(1)}`);

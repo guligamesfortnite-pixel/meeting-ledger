@@ -48,9 +48,9 @@ const N = 300, SEG = 56, BANDS = 3, SPAN = 1.2;
 export class Trail {
   constructor(scene) {
     const g = new THREE.BufferGeometry(), A = (geo, n, count, k) => { const a = new THREE.BufferAttribute(new Float32Array(count * k), k); a.setUsage(THREE.DynamicDrawUsage); geo.setAttribute(n, a); return a; };
-    this.pos = A(g, 'position', N, 3); this.tint = A(g, 'tint', N, 4); this.info = A(g, 'info', N, 4); this.u = { map: { value: sheet() }, px: { value: 1 }, dim: { value: new THREE.Color(1, 1, 1) } };
+    this.pos = A(g, 'position', N, 3); this.tint = A(g, 'tint', N, 4); this.info = A(g, 'info', N, 4); this.u = { map: { value: sheet() }, px: { value: 1 }, dim: { value: new THREE.Color(1, 1, 1) }, behind: { value: 0 } };
     this.points = new THREE.Points(g, new THREE.ShaderMaterial({ ...BLEND, uniforms: this.u,
-      vertexShader: 'attribute vec4 tint, info; uniform float px; varying vec4 c; varying vec3 k; void main(){ c = tint; k = info.yzw; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = info.x * px / -mv.z; }',
+      vertexShader: 'attribute vec4 tint, info; uniform float px, behind; varying vec4 c; varying vec3 k; void main(){ c = tint; k = info.yzw; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = info.x * px / -mv.z * mix(1., .72, behind); c.a *= mix(1., .8 * smoothstep(1.8, 5.5, -mv.z), behind); }',
       fragmentShader: `uniform sampler2D map; uniform vec3 dim; varying vec4 c; varying vec3 k; void main(){ vec2 p = gl_PointCoord - .5; float s = sin(k.y), o = cos(k.y); p = vec2(p.x * o - p.y * s, p.x * s + p.y * o) * 1.25; if (max(abs(p.x), abs(p.y)) > .49) discard;
         vec4 t = texture2D(map, (vec2(mod(k.x, ${GRID}.), floor((k.x + .5) / ${GRID}.)) + p + .5) / ${GRID}.); float a = t.a * c.a; gl_FragColor = vec4(t.rgb * c.rgb * mix(dim, vec3(1.), k.z) * a, a * (1. - k.z)); }` }));
     this.points.frustumCulled = false; this.points.renderOrder = 42; scene.add(this.points);
@@ -66,20 +66,23 @@ export class Trail {
   }
 
   setSkin(skin) { this.spec = skin.trail; this.due = skin.trail.bits.map(() => 0); }
+  cut() { this.path.length = 0; }
   clear() { this.path.length = 0; this.power = 0; for (const p of this.p) p.life = 0; }
   shift(dx) { for (const q of this.path) q.x += dx; for (const p of this.p) p.x += dx; }
 
   // on: 0 to 1, how strongly the cheese smells right now.
-  update(dt, x, y, speed, on, px, light) {
+  // z and wide are used on the mountain roads: there the ribbons lie flat, because the camera looks along them.
+  update(dt, x, y, speed, on, px, light, z0 = 0, wide = false, up = 0) {
     this.t += dt; const t = this.t; this.u.px.value = px; this.u.dim.value.copy(light); this.power += (on - this.power) * (1 - Math.exp(-dt * 7));
-    this.path.unshift({ x, y, t }); while (this.path.length > 2 && t - this.path.at(-1).t > SPAN + 0.1) this.path.pop();
-    const { bits, ribbons } = this.spec, moving = Math.min(1, speed / 3);
+    this.path.unshift({ x, y, z: z0, t, a: wide ? Math.max(0, 1 - up * 2) : 1 }); while (this.path.length > 2 && t - this.path.at(-1).t > SPAN + 0.1) this.path.pop();
+    this.u.behind.value = wide ? 1 : 0; const { bits, ribbons } = this.spec, moving = Math.min(1, speed / 3);
 
     bits.forEach((b, i) => {
       this.due[i] += dt * b.rate * on * (moving > 0.5 ? 0.75 + speed / 14 : 0.3);
       for (; this.due[i] > 1; this.due[i]--) {
         const a = rand(2.3, 4.3), r = R * rand(0.55, 1); const p = this.p[this.next]; this.next = (this.next + 1) % N;
-        Object.assign(p, { b, x: x + Math.cos(a) * r, y: y + Math.sin(a) * r + 0.15, z: rand(-0.6, 0.75), vx: speed * rand(0.12, 0.4), vy: (b.up ?? 1) * rand(0.5, 1.15), g: b.g ?? 0, life: (b.life ?? 1.15) * rand(0.8, 1.25), size: b.size * rand(0.8, 1.2), rot: rand(-0.6, 0.6), spin: rand(-1, 1) * (b.spin ?? (b.g ? 5 : 0.6)), k: rand(0, 6) }); p.max = p.life;
+        // Seen from behind, the smell stays low and to both sides, so the mouse is never hidden.
+        Object.assign(p, { b, x: x + Math.cos(a) * r - (wide ? 0.7 : 0), y: wide ? y - rand(0.2, 0.75) : y + Math.sin(a) * r + 0.15, z: z0 + (wide ? (Math.random() < 0.5 ? -1 : 1) * rand(0.35, 1.15) : rand(-0.6, 0.75)), vx: speed * rand(0.12, 0.4), vy: (b.up ?? 1) * rand(0.5, 1.15) * (wide ? 0.45 : 1), g: b.g ?? 0, life: (b.life ?? 1.15) * rand(0.8, 1.25), size: b.size * rand(0.8, 1.2), rot: rand(-0.6, 0.6), spin: rand(-1, 1) * (b.spin ?? (b.g ? 5 : 0.6)), k: rand(0, 6) }); p.max = p.life;
       }
     });
     for (let i = 0; i < N; i++) {
@@ -100,9 +103,10 @@ export class Trail {
         const f = i / SEG, want = t - f * SPAN; while (j < this.path.length - 2 && this.path[j + 1].t > want) j++;
         const a = this.path[j], b = this.path[j + 1], m = Math.min(1, Math.max(0, (a.t - want) / Math.max(1e-4, a.t - b.t))), ph = r * 2.2, wave = (g) => Math.sin(g * 8.5 - t * 5 + ph);
         const cx = lerp(a.x, b.x, m) - 0.35, off = q.amp * (0.35 + f * 1.1), cy = lerp(a.y, b.y, m) + (r - (ribbons.length - 1) / 2) * 0.42 + wave(f) * off + f * 0.35;
-        const w = q.w * Math.sin(Math.PI * Math.min(1, 0.12 + f * 0.95)) * 1.25, al = q.a * this.power * (1 - f) ** 0.8 * Math.min(1, f * 7 + 0.1), z = -0.15 + Math.cos(f * 8.5 - t * 5 + ph) * 0.5;
+        const w = q.w * Math.sin(Math.PI * Math.min(1, 0.12 + f * 0.95)) * 1.25, al = q.a * this.power * (1 - f) ** 0.8 * Math.min(1, f * 7 + 0.1) * lerp(a.a, b.a, m), z = -0.15 + Math.cos(f * 8.5 - t * 5 + ph) * 0.5;
         const slope = Math.cos(f * 8.5 - t * 5 + ph) * off * 8.5 / Math.max(1.5, speed * SPAN), n = 1 / Math.hypot(1, slope);
         this.rp.setXYZ(k, cx + slope * n * w, cy + n * w, z); this.rp.setXYZ(k + 1, cx - slope * n * w, cy - n * w, z);
+        if (wide) { const cz = lerp(a.z, b.z, m) + (r - (ribbons.length - 1) / 2) * 0.5 + wave(f) * off, gy = lerp(a.y, b.y, m) - 0.55 + r * 0.04; this.rp.setXYZ(k, cx, gy, cz - w); this.rp.setXYZ(k + 1, cx, gy, cz + w); }
         for (const s of [0, 1]) { this.rc.setXYZW(k + s, q.c[0], q.c[1], q.c[2], al); this.re.setXY(k + s, s ? -1 : 1, q.glow); }
       }
     }

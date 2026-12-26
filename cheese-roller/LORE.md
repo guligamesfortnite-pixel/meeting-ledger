@@ -32,6 +32,18 @@ It has not stopped since. The wheel under Pip's feet is a piece of the old moon,
 - **Clockwork City.** The mice built the greatest clock of all, just to know when the moon would roll by. It still waits for midnight. The star machine shows where every world used to be.
 - **Neon Nights.** When the moonlight ran out, the mice here made their own and never switched it off. The glowing face above the city is a mouse none of them has met. It looks a lot like Pip.
 - **The Golden Sands.** Someone with pointed ears and green eyes was worshipped here once. The floating pyramid opens every few seconds, as if it were checking who is there.
+- **Whispering Woods.** The trees remember the moon and describe it to each other at night. The young ones think the old ones made it up.
+- **Thunder Isles.** The mice of the storm tried to wake the moon with the loudest hammer in the world. They struck the sky once. The storm has not stopped since.
+- **Dino Valley.** Time stopped here together with the moon, so the dinosaurs never found out that they were supposed to be gone.
+- **Haunted Hollow.** The ghosts are mice who used to follow the moon home, and who were out late on the night it stopped. They are not scary, only lost.
+- **The Toy Box.** Every toy lost at bedtime ends up here. They practise their hellos, in case someone comes back for them.
+
+## The two mountains
+
+The portals sometimes open on a mountain instead, and a mountain is too big to see from the side. Both end in a cave shaped like a mouse, and nobody knows who carved them. The caves lead back to the boardwalks.
+
+- **Mouse King Mountain.** The first king of the mice walked up to ask the moon for a favour. He is still waiting for an answer, turned to stone, crown and all.
+- **Yeti Run.** The yeti is not chasing anyone. He has never had anyone to race with. The penguins keep the score, and so far he has won every time.
 
 ## The Cat
 

@@ -1,4 +1,4 @@
-// The ten worlds: their names, colours and light, and the scenery that dresses each boardwalk.
+// All the worlds: their names, colours and light, and the scenery that dresses each boardwalk.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { ball, box, build, cone, isle, join, place, rock, shard, stripes, tube } from './parts.js';
@@ -22,6 +22,13 @@ export const LANDS = [
     fixed: true, force: { alt: -11, rain: 0, storm: 0, fog: 0, overcast: 0, cloud: 0, wind: 2 }, moon: 0, stars: 1.25, planet: true, sea: 0.8, sunI: 2.7, hI: 0.95,
     tint: { top: ['#02030d'], mid: ['#0b0f2e'], low: ['#292a5e'], haze: ['#23244f'], near: ['#7a72ad'], far: ['#4f4a8a'], sun: ['#fff1d2'], hs: ['#b9c6ff'], hg: ['#ffcb66'], cl: ['#a99a86'], cs: ['#4d4668'] } } },
   ...REALMS,
+  // The two mountains, played from behind the mouse (road.js has their rules, mountain.js draws them).
+  { name: 'Mouse King Mountain', glow: '#ffcf6a', key: 2, look: {
+    hill: true, fixed: true, bloom: 0.34, force: { alt: -11, rain: 0, storm: 0, fog: 0, overcast: 0, cloud: 0, wind: 6 }, moon: 0, stars: 0, sunI: 2.7, hI: 1.15, fx: 11,
+    tint: { top: ['#2f86dc'], mid: ['#7cc4f2'], low: ['#ffe9bc'], haze: ['#cfe4ee'], near: ['#4f9a4c'], far: ['#86c6b4'], sun: ['#ffe9c4'], hs: ['#d4e8ff'], hg: ['#c8b088'], cl: ['#ffffff'], cs: ['#a8bcd8'] } } },
+  { name: 'Yeti Run', glow: '#a9c8ff', key: -1, look: {
+    hill: true, fixed: true, bloom: 0.5, force: { alt: -11, rain: 0, storm: 0, fog: 0, overcast: 0, cloud: 0, wind: 6 }, moon: 0.9, stars: 1, sunI: 2, hI: 1.35, fx: 6,
+    tint: { top: ['#101a4e'], mid: ['#4a4aa0'], low: ['#f0a0c0'], haze: ['#7d78c4'], near: ['#3f4684'], far: ['#565ea0'], sun: ['#dfe6ff'], hs: ['#a9b8ff'], hg: ['#c8a8dc'], cl: ['#cfd8ff'], cs: ['#5a62a8'] } } },
 ];
 
 // Floating islands behind the boardwalk. Each is [solid shape, glowing shape].

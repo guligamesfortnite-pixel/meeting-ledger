@@ -6,6 +6,7 @@ import * as tex from './textures.js';
 import { FORK_LEN, SWING_LEN, RAMP_LEN, RAMP_UP, R, clamp, rampY, flyPoint } from './logic.js';
 import { Lands, LANDS } from './lands.js';
 import { Wonders } from './wonders.js';
+import { ball, build, rock, shard } from './parts.js';
 import { wedgeGeometry } from './character.js';
 
 const DEPTH = 3.3;
@@ -62,7 +63,7 @@ export function makeMaterials() {
 
 export class World {
   constructor(scene, mats) {
-    this.scene = scene; this.m = mats; this.views = new Map(); this.level = null;
+    this.scene = scene; this.flat = new THREE.Group(); this.hill = new THREE.Group(); scene.add(this.flat, this.hill); this.m = mats; this.views = new Map(); this.level = null;
     this.g = {
       plank: new RoundedBoxGeometry(1, 0.3, DEPTH, 3, 0.07), nail: new THREE.SphereGeometry(0.035, 8, 6), wedge: wedgeGeometry(),
       stilt: new THREE.CylinderGeometry(0.15, 0.15, 13, 10, 1, true), post: new RoundedBoxGeometry(0.17, 1.25, 0.17, 2, 0.05),
@@ -74,15 +75,15 @@ export class World {
 
   setLevel(level) { for (const [id, v] of this.views) this.drop(id, v); this.level = level; }
   drop(id, v) {
-    this.scene.remove(v.obj); this.views.delete(id);
+    v.obj.removeFromParent(); this.views.delete(id);
     v.obj.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.isSprite && !this.shared.has(o.geometry) && !o.geometry.userData.keep) o.geometry.dispose(); if (o.userData.own) o.material.dispose(); });
   }
 
   sync() {
     const L = this.level, alive = new Set();
-    const need = (list, make) => { for (const o of list) { alive.add(o.id); if (!this.views.has(o.id)) { const v = { obj: make(o), data: o }; this.views.set(o.id, v); this.scene.add(v.obj); } } };
+    const need = (list, make) => { for (const o of list) { alive.add(o.id); if (!this.views.has(o.id)) { const v = { obj: make(o), data: o }; this.views.set(o.id, v); (o.hill ? this.hill : this.flat).add(v.obj); } } };
     need(L.solids, (s) => (s.type === 'crate' ? this.crate(s) : this.platform(s)));
-    need(L.traps, (t) => this.trap(t)); need(L.forks, (f) => this.fork(f)); need(L.cheeses, (c) => this.pickup(c)); need(L.powers, (p) => this.power(p)); need(L.gates, (g) => this.gate(g)); need(L.lines, (l) => this.line(l));
+    need(L.traps, (t) => this.trap(t)); need(L.forks, (f) => this.fork(f)); need(L.cheeses, (c) => this.pickup(c)); need(L.powers, (p) => this.power(p)); need(L.gates, (g) => this.gate(g)); need(L.lines, (l) => this.line(l)); need(L.caves, (c) => this.cave(c));
     for (const [id, v] of this.views) if (!alive.has(id)) this.drop(id, v);
   }
 
@@ -202,7 +203,14 @@ export class World {
   }
 
   pickup(c) {
-    const o = this.mesh(this.g.wedge, this.m.pickup, [c.x, c.y, 0], [1.12, 1.12, 1.12]); o.userData.phase = c.x; return o;
+    const o = this.mesh(this.g.wedge, this.m.pickup, [c.x, c.y, c.z ?? 0], [1.12, 1.12, 1.12]); o.userData.phase = c.x; return o;
+  }
+
+  // The way out of a mountain: a rocky hill with a hole, which the mouse rolls out of.
+  cave(c) {
+    const a = c.w === 0 ? ['#9a8a78', '#b5a48e', '#7f7062'] : ['#6f6690', '#877eaa', '#584f78'], rocks = [[-4.6, 1.2, 1.6, 2.5], [-2.6, 1.5, 1.9, 2.3], [-1, 1, 2.1, 1.35], [-3.6, 3.6, 0.9, 2.4], [-1.7, 3.7, 1, 1.75], [-4.8, 2, -1.8, 2.9], [-2.4, 2.6, -2.2, 2.6], [-0.9, 1.6, -2.1, 1.9], [-2.9, 5, -0.6, 2.1], [-1.2, 4.6, -0.7, 1.5], [-5.6, 0.4, 0.3, 2.6]];
+    const g = build({ toy: [...rocks.map(([x, y, z, s], i) => [rock, a[i % 3], [x, y, z], [s, s * 0.95, s * 0.85], [i, i * 2, 0]]), [ball, '#120c1e', [-1.1, 1.35, 0], [0.7, 2.1, 1.4]]], shine: [...shard('#7fe6ff', [0.1, 0, 1.9], [0.35, 0.95, 0.35], [0.1, 0, -0.35]), ...shard('#c08aff', [-0.4, 0, 2.7], [0.3, 0.7, 0.3], [0.3, 0, 0.2]), ...shard('#ffd98a', [0.15, 0, -2.1], [0.4, 1.3, 0.4], [0, 0, -0.25])] }, this.lands);
+    g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); g.position.set(c.x + 0.6, 0, 0); return g;
   }
 
   // A milestone: a ramp or a swing, and the portal it throws the mouse through.
@@ -256,7 +264,7 @@ export class World {
       else if (o.userData.swing) o.userData.swing.rotation.z = d.angle;
       else if (o.userData.arm) { const a = o.userData.arm; a.rotation.z = d.snapped ? Math.min(Math.PI * 0.96, a.rotation.z + dt * 32) : 0.42 + Math.sin(t * 3 + d.x) * 0.05; }
       else if (o.userData.phase !== undefined) {
-        o.position.x = d.x;
+        o.position.x = d.x; if (d.hill) o.position.z = d.z ?? 0;
         if (d.taken) { v.gone = (v.gone || 0) + dt * 5.5; o.scale.setScalar(Math.max(0.001, 1.12 * (1 + v.gone * 0.8) * (1 - v.gone))); o.position.y += dt * 3; o.visible = v.gone < 1; }
         else { o.rotation.set(0.35, Math.sin(t * 1.9 + d.x * 0.5) * 0.85, 0.25); o.position.y = d.y + Math.sin(t * 2.6 + d.x) * 0.08; o.scale.setScalar(Math.max(0.001, 1.12 * (1 - this.hide))); o.visible = this.hide < 0.98; }
       } else if (o.userData.power) {

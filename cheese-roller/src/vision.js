@@ -39,9 +39,9 @@ export class Vision {
     camera.position.x += Math.sin(t * 1.3) * 0.55 * k; camera.position.y += Math.sin(t * 1.9 + 1) * 0.4 * k; camera.rotateZ(Math.sin(t * 1.55) * 0.12 * k);
   }
   // focus: the point on the course that stays lit in the dark.
-  apply(camera, focus, reach, width, height) {
+  apply(camera, focus, reach, width, height, away = camera.position.z) {
     const u = this.pass.uniforms; this.pass.enabled = this.dizzy > 0 || this.blind > 0 || this.burst + this.veil > 0; u.burst.value = this.burst; u.veil.value = this.veil; u.t.value = this.t; u.dizzy.value = this.sway; u.blind.value = this.blind;
-    camera.updateMatrixWorld(); const v = focus.project(camera); u.spot.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5); u.aspect.value = camera.aspect; u.size.value = reach / (2 * Math.tan(camera.fov * Math.PI / 360) * camera.position.z);
+    camera.updateMatrixWorld(); const v = focus.project(camera); u.spot.value.set(v.x * 0.5 + 0.5, v.y * 0.5 + 0.5); u.aspect.value = camera.aspect; u.size.value = reach / (2 * Math.tan(camera.fov * Math.PI / 360) * away);
     if (!this.triple) return camera;
     const all = this.camera; all.position.copy(camera.position); all.quaternion.copy(camera.quaternion); all.projectionMatrix.copy(camera.projectionMatrix); all.projectionMatrixInverse.copy(camera.projectionMatrixInverse); all.near = camera.near; all.far = camera.far; all.layers.mask = camera.layers.mask; all.updateMatrixWorld();
     all.cameras.forEach((c, i) => {

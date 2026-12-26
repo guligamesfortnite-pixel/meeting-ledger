@@ -1,13 +1,14 @@
-// Five more worlds, where everything moves: their light, their boardwalks and the islands that float past.
+// Ten more worlds, where everything moves: their light, their boardwalks and the islands that float past.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { ball, box, cone, crystal, fade, flat, gear, isle, place, rock, torus, tube } from './parts.js';
-import { taper } from './shapes.js';
+import { MORE } from './isles.js';
+import { arcOf, ball, box, cone, crystal, curve, fade, flat, gear, isle, place, rock, sway, torus, tube } from './parts.js';
 
 const DEPTH = 3.3, rand = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)], PI = Math.PI, sin = Math.sin, cos = Math.cos;
 const night = { alt: -11, rain: 0, storm: 0, fog: 0, overcast: 0, cloud: 0, wind: 3 };
-// fx: what the sky does (1 sunlight through water, 2 striped sun, 3 desert sun, 4 burning sky, 5 gears in the clouds).
-// floor: what lies below (1 sea bed, 2 lava, 3 neon grid, 4 sand). flakes: how many, colour, and how they move.
+// fx: what the sky does (1 sunlight through water, 2 striped sun, 3 desert sun, 4 burning sky, 5 gears in the clouds,
+// 6 northern lights, 7 a whirling storm, 8 a rainbow, 9 a haunted moon, 10 wallpaper).
+// floor: what lies below (1 sea bed, 2 lava, 3 neon grid, 4 sand, 5 pond, 6 stormy sea, 7 river, 8 graveyard mist, 9 play mat). flakes: how many, colour, and how they move.
 export const REALMS = [
   { name: 'The Sunken City', glow: '#4ff0e0', key: 2, hills: 'coral', hillGlow: [0.5, 2.2, 1.9], look: {
     fixed: true, force: night, moon: 0, stars: 0, sunI: 2.3, hI: 1.7, fx: 1, floor: 1, sea: 0, flakes: [150, '#d6fffb', 'bubbles'],
@@ -24,6 +25,21 @@ export const REALMS = [
   { name: 'The Golden Sands', glow: '#ffd23f', key: 8, hills: 'dunes', hillGlow: [2.8, 1.9, 0.4], look: {
     fixed: true, force: night, moon: 0, stars: 0.5, sunI: 2.7, hI: 1.25, fx: 3, floor: 4, sea: 0, flakes: [150, '#ffe3a0', 'sand'],
     tint: { top: ['#33227a'], mid: ['#cf5f92'], low: ['#ffc25e'], haze: ['#e07e62'], near: ['#8f4034'], far: ['#d07a58'], sun: ['#ffe9b8'], hs: ['#f0ccff'], hg: ['#e8a558'], cl: ['#ffd9a8'], cs: ['#c07a6a'] } } },
+  { name: 'Whispering Woods', glow: '#7dffb0', key: 3, hills: 'mushrooms', hillGlow: [0.5, 2.2, 1.5], look: {
+    fixed: true, force: night, moon: 0, stars: 0.6, sunI: 2.1, hI: 1.75, fx: 6, floor: 5, sea: 0, flakes: [190, '#d8ff7a', 'fireflies'],
+    tint: { top: ['#062a35'], mid: ['#0f5f5c'], low: ['#8fe6a0'], haze: ['#2b8c78'], near: ['#0b332f'], far: ['#1f6f62'], sun: ['#e6ffd0'], hs: ['#a8ffe0'], hg: ['#5fd08a'], cl: ['#8fe0c0'], cs: ['#1a5a50'] } } },
+  { name: 'Thunder Isles', glow: '#8fd0ff', key: 6, hills: 'spires', hillGlow: [2.4, 2.0, 1.0], look: {
+    fixed: true, force: { ...night, storm: 0.85, rain: 0.35, overcast: 0.25, cloud: 0.35, wind: 22 }, moon: 0, stars: 0, sunI: 1.7, hI: 1.15, fx: 7, floor: 6, sea: 0.25,
+    tint: { top: ['#141d3a'], mid: ['#34507e'], low: ['#a8cfe4'], haze: ['#5a7ea2'], near: ['#26364f'], far: ['#50709a'], sun: ['#eef6ff'], hs: ['#bcd8ff'], hg: ['#7f9cc0'], cl: ['#9fb6d4'], cs: ['#34435f'] } } },
+  { name: 'Dino Valley', glow: '#a8f05a', key: 7, hills: 'jungle', hillGlow: [2.2, 1.7, 0.5], look: {
+    fixed: true, force: { ...night, cloud: 0.12 }, moon: 0, stars: 0, sunI: 3, hI: 1.45, fx: 8, floor: 7, sea: 0, flakes: [70, '#9be04a', 'leaves'],
+    tint: { top: ['#2f9ad8'], mid: ['#86d6e6'], low: ['#fff0b0'], haze: ['#b6dfae'], near: ['#2c6b3c'], far: ['#74b877'], sun: ['#fff2cc'], hs: ['#d8f4ff'], hg: ['#a8cf72'], cl: ['#ffffff'], cs: ['#a8c8c0'] } } },
+  { name: 'Haunted Hollow', glow: '#a5ff6a', key: -4, hills: 'haunted', hillGlow: [2.9, 1.5, 0.25], look: {
+    fixed: true, force: night, moon: 0, stars: 0.8, sunI: 2.1, hI: 1.6, fx: 9, floor: 8, sea: 0, flakes: [70, '#8dffb4', 'fireflies'],
+    tint: { top: ['#150b30'], mid: ['#3a2068'], low: ['#8a62b8'], haze: ['#4a3a78'], near: ['#160e2a'], far: ['#3d2c66'], sun: ['#e4e8ff'], hs: ['#b8a8ff'], hg: ['#6fcf8a'], cl: ['#7a68b0'], cs: ['#261a48'] } } },
+  { name: 'The Toy Box', glow: '#ff8fb0', key: 5, hills: 'blocks', hillGlow: [2.4, 1.9, 0.8], look: {
+    fixed: true, force: night, moon: 0, stars: 0, sunI: 2, hI: 1.05, fx: 10, floor: 9, sea: 0, flakes: [90, null],
+    tint: { top: ['#5fb0f0'], mid: ['#9ad4fa'], low: ['#ffeec8'], haze: ['#ffdcc4'], near: ['#e8837a'], far: ['#f7b98c'], sun: ['#fff4dc'], hs: ['#e8f4ff'], hg: ['#ffc8a0'], cl: ['#ffffff'], cs: ['#d8c8d8'] } } },
 ];
 
 export function realmMaterials(L, m, stilt, bulb, wood) {
@@ -41,13 +57,21 @@ export function realmMaterials(L, m, stilt, bulb, wood) {
   L.coral = new P({ color: '#ff8f8a', roughness: 0.5, clearcoat: 0.4 }); L.pebble = new P({ color: '#ffffff', roughness: 0.35, clearcoat: 0.7 }); L.brass = new S({ color: '#f0b955', roughness: 0.28, metalness: 0.75, envMapIntensity: 1.7 }); L.copper = new S({ color: '#c8713f', roughness: 0.32, metalness: 0.7, envMapIntensity: 1.6 });
   L.hot = new S({ color: '#ff8a2a', emissive: '#ff5a12', emissiveIntensity: 2.2, roughness: 0.5 }); L.pink = new THREE.MeshBasicMaterial({ color: new THREE.Color(2.4, 0.5, 1.9) }); L.cyan = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.9, 2.5) });
   L.gold = new S({ color: '#ffca45', roughness: 0.25, metalness: 0.7, envMapIntensity: 1.8 }); L.blue = new P({ color: '#22a8b8', roughness: 0.3, clearcoat: 0.8 });
+  const cloth = (...c) => c.map((q) => new S({ color: q, roughness: 0.9, side: THREE.DoubleSide })), grain = m.plank.bumpMap;
+  const moss = new S({ color: '#7fae5e', bumpMap: grain, bumpScale: 2.2, roughness: 0.9 }), bark = new S({ color: '#7a5a3e', bumpMap: grain, bumpScale: 1.6, roughness: 0.85 }), marble = new P({ color: '#cdd7e6', bumpMap: grain, bumpScale: 0.3, roughness: 0.22, clearcoat: 1 }), bamboo = new P({ color: '#e0bd62', bumpMap: grain, bumpScale: 1.4, roughness: 0.55, clearcoat: 0.3 });
+  const grave = new S({ color: '#7d6c96', bumpMap: grain, bumpScale: 2.4, roughness: 0.75 }), ruler = new P({ color: '#ffd968', roughness: 0.28, clearcoat: 0.9 }); L.vine = new S({ color: '#4fae4a', roughness: 0.8 }); L.bone = new P({ color: '#dccfb0', roughness: 0.45, clearcoat: 0.5 }); L.slime = new S({ color: '#8dff4a', emissive: '#4fe02a', emissiveIntensity: 1.1, roughness: 0.2 }); L.bolt = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.7, 1.7, 2.8) });
   const bulbs = (...c) => c.map(bulb), iron = new S({ color: '#4a4250', roughness: 0.45, metalness: 0.6 });
   L.of.push(
     { plank: shell, beam: L.coral, stilt: stilt('#5fb8b0'), post: L.coral, flags: bulbs('#ffffff', '#ffd1e4', '#c8fff2', '#ffe9b8'), bulbs: true, lamp: bulb('#9ffff0'), rope: new S({ color: '#3fae7a', roughness: 0.8 }), body: new P({ color: '#ff9a94', roughness: 0.35, clearcoat: 0.8 }) },
     { plank: basalt, beam: iron, stilt: stilt('#4a3540', null), post: iron, flags: bulbs('#ff6a1e', '#ffb52e', '#ff6a1e', '#ff3f1e'), bulbs: true, lamp: bulb('#ff9a3a'), rope: new S({ color: '#8a7f8a', roughness: 0.4, metalness: 0.7 }), body: new P({ color: '#7a2530', roughness: 0.35, clearcoat: 0.6 }) },
     { plank: plate, beam: L.copper, stilt: stilt('#b07040', null), post: L.copper, flags: bulbs('#ffd98a', '#ffb45a', '#ffe9c0', '#ffb45a'), bulbs: true, lamp: bulb('#ffdf9a'), rope: new S({ color: '#8a5a3a', roughness: 0.5, metalness: 0.5 }), body: L.brass },
     { plank: panel, beam: new P({ color: '#241a5a', roughness: 0.3, clearcoat: 1 }), stilt: stilt('#5a3fd0', null), post: new P({ color: '#2c2168', roughness: 0.25, clearcoat: 1 }), flags: bulbs('#ff4fd8', '#3fe6ff', '#b48cff', '#5bffb0'), bulbs: true, lamp: bulb('#3fe6ff'), rope: L.pink, body: new P({ color: '#4a2fc0', roughness: 0.2, clearcoat: 1 }) },
-    { plank: sand, beam: new S({ color: '#d9a55a', roughness: 0.8 }), stilt: stilt('#d9a868', null), post: L.gold, flags: ['#e2483d', '#22a8b8', '#ffca45', '#3f6fd0'].map((c) => new S({ color: c, roughness: 0.9, side: THREE.DoubleSide })), lamp: bulb('#ffe08a'), rope: L.gold, body: sand },
+    { plank: sand, beam: new S({ color: '#d9a55a', roughness: 0.8 }), stilt: stilt('#d9a868', null), post: L.gold, flags: cloth('#e2483d', '#22a8b8', '#ffca45', '#3f6fd0'), lamp: bulb('#ffe08a'), rope: L.gold, body: sand },
+    { plank: moss, beam: bark, stilt: stilt('#6a5a44', null), post: bark, flags: bulbs('#7dffb0', '#ff9ae0', '#8fe8ff', '#eaff8a'), bulbs: true, lamp: bulb('#a8ffc0'), rope: L.vine, body: bark },
+    { plank: marble, beam: L.gold, stilt: stilt('#c4d0e4', null), post: marble, flags: cloth('#2f6fe0', '#ffd24a', '#2f6fe0', '#f4f8ff'), lamp: bulb('#a8dcff'), rope: L.gold, body: marble },
+    { plank: bamboo, beam: bark, stilt: stilt('#b08a4a', null), post: L.bone, flags: cloth('#5fbf4a', '#ff8a3a', '#ffd23f', '#3fa88a'), lamp: bulb('#ffe9a0'), rope: L.vine, body: bamboo },
+    { plank: grave, beam: iron, stilt: stilt('#4a3f5c', null), post: iron, flags: bulbs('#ff9a2e', '#a5ff6a', '#ff9a2e', '#c08aff'), bulbs: true, lamp: bulb('#a5ff6a'), rope: iron, body: new P({ color: '#5a4a78', roughness: 0.4, clearcoat: 0.6 }) },
+    { plank: ruler, beam: new P({ color: '#ee4b4b', roughness: 0.25, clearcoat: 1 }), stilt: stilt('#4f9ff0', null), post: new P({ color: '#ffb52e', roughness: 0.25, clearcoat: 1 }), flags: cloth('#ee4b4b', '#ffd23f', '#3f9fe8', '#5fc060'), lamp: bulb('#fff0b0'), rope: new P({ color: '#ffffff', roughness: 0.4 }), body: new P({ color: '#3f9fe8', roughness: 0.25, clearcoat: 1 }) },
   );
 }
 
@@ -70,15 +94,35 @@ export function dressRealm(L, g, len, w) {
     for (const [y, m] of [[-0.06, L.cyan], [-0.36, L.pink]]) L.many(g, slab, m, [[[len / 2, y, front + 0.08], [len - 0.06, 0.055, 0.05]]]);
     L.many(g, slab, L.cyan, L.along(len, 1.6, (x) => [[x, 0.004, 0], [0.035, 0.012, DEPTH - 0.5]]));
     const run = new THREE.Mesh(slab, L.neon.clone()); run.material.vertexColors = false; run.material.color.set(3, 3, 3); run.userData.own = true; run.scale.set(0.9, 0.09, 0.07); run.position.set(0, -0.21, front + 0.08); g.add(run); g.userData.movers = [[run, (q, t) => { const u = t * 5 % (len + 6); q.visible = u < len - 0.5; q.position.x = 0.5 + u; }]];
-  } else {
+  } else if (w === 9) {
     L.many(g, slab, L.gold, [[[len / 2, -0.05, front + 0.07], [len, 0.07, 0.05]], [[len / 2, -0.33, front + 0.07], [len, 0.07, 0.05]]]);
     L.many(g, brick, L.pebble, L.along(len, 0.36, (x, i) => [[x, -0.19, front + 0.08], [[0.2, 0.16, 0.05], [0.09, 0.2, 0.05], [0.14, 0.14, 0.05]][i % 3], [0, 0, i % 3 === 2 ? PI / 4 : 0], ['#1fa3b5', '#d6452f', '#2f5fc0'][i % 3]]));
     L.many(g, nub, L.beamOf(9), L.along(len, 1.7, (x) => [[x + rand(-0.5, 0.5), -0.02, pick([-1.2, 1.2])], [rand(0.3, 0.6), 0.06, rand(0.2, 0.36)]]));
+  } else if (w === 10) {
+    L.many(g, nub, L.vine, L.along(len, 0.4, (x) => { const s = rand(0.16, 0.34); return [[x, -0.12 - rand(0, 0.12), front], [s, s * 0.75, 0.13]]; }));
+    L.many(g, tube, L.vine, L.along(len, 0.75, (x) => { const h = rand(0.4, 1.5); return [[x + rand(-0.25, 0.25), -0.3 - h / 2, front + 0.02], [0.022, h, 0.022]]; }));
+    const caps = L.along(len, 1.3, (x) => [x + rand(-0.4, 0.4), rand(0.11, 0.24), pick([-1.3, front]), pick(['#ff7fc8', '#7dffc8', '#8fd0ff', '#ffd27a'])]);
+    L.many(g, tube, L.bone, caps.map(([x, s, z]) => [[x, z > 0 ? -0.05 : s * 0.5, z], [s * 0.26, s, s * 0.26]])); L.many(g, nub, L.pebbleGlow ??= glowPebble(), caps.map(([x, s, z, c]) => [[x, (z > 0 ? -0.05 : s * 0.5) + s * 0.55, z], [s, s * 0.6, s], null, c]));
+  } else if (w === 11) {
+    L.many(g, slab, L.gold, [[[len / 2, -0.03, front + 0.07], [len, 0.06, 0.05]], [[len / 2, -0.37, front + 0.07], [len, 0.06, 0.05]]]);
+    L.many(g, slab, L.bolt, L.along(len, 0.62, (x, i) => [[x, -0.2, front + 0.08], [0.27, 0.05, 0.03], [0, 0, i % 2 ? 0.75 : -0.75]]));
+    L.many(g, cone, L.gold, L.along(len, 2.1, (x) => [[x, -0.72, front - 0.15], [0.17, 0.6, 0.17], [PI, 0, 0]]));
+  } else if (w === 12) {
+    L.many(g, tube, L.vine, L.along(len, 0.5, (x) => { const h = rand(0.3, 1.2); return [[x + rand(-0.2, 0.2), -0.25 - h / 2, front], [0.03, h, 0.03]]; }));
+    L.many(g, nub, L.vine, L.along(len, 0.27, (x) => [[x + rand(-0.1, 0.1), -0.12 - rand(0, 0.5), front + 0.03], [0.17, 0.075, 0.06], [0, 0, rand(-1.2, 1.2)]]));
+    L.many(g, cone, L.bone, L.along(len, 1.55, (x) => [[x, -0.42, front + 0.02], [0.1, 0.42, 0.1], [PI, 0, rand(-0.15, 0.15)]]));
+  } else if (w === 13) {
+    L.many(g, nub, L.slime, L.along(len, 0.42, (x) => { const h = rand(0.1, 0.5); return [[x + rand(-0.12, 0.12), -0.1 - h * 0.5, front], [0.13, h, 0.08]]; }));
+    const spots = L.along(len, 2.6, (x) => [x + rand(-0.7, 0.7), rand(0.15, 0.25)]);
+    L.many(g, nub, L.pebble, spots.flatMap(([x, s]) => [-0.55, 0, 0.55].map((k) => [[x + k * s, s * 0.72, -1.25], [s * 0.7, s * 0.8, s], null, k ? '#f07818' : '#ff8f2a']))); L.many(g, tube, L.vine, spots.map(([x, s]) => [[x, s * 1.6, -1.25], [0.03, 0.12, 0.03], [0, 0, 0.3]]));
+  } else {
+    L.many(g, slab, L.beamOf(14), L.along(len, 0.26, (x, i) => { const h = i % 5 ? 0.12 : 0.24; return [[x, -0.02 - h / 2, front + 0.075], [0.035, h, 0.02]]; }));
+    L.many(g, brick, L.pebble, L.along(len, 1.05, (x, i) => [[x, -0.62, front - 0.2], [0.5, 0.5, 0.5], [0, rand(-0.2, 0.2), 0], ['#ee4b4b', '#3f9fe8', '#ffd23f', '#5fc060', '#b07cf0'][i % 5]]));
+    L.many(g, nub, L.pebble, L.along(len, 1.05, (x) => [[x, -0.62, front + 0.05], [0.13, 0.13, 0.03], null, '#ffffff']));
   }
 }
+const glowPebble = () => { const m = new THREE.MeshStandardMaterial({ color: '#ffffff', roughness: 0.4 }); m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * .75;'); }; return m; };
 
-const curve = (pts, r, n = 14, around = 10) => taper(pts, typeof r === 'function' ? r : () => r, n, around), arcOf = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * PI * 2, i));
-const sway = (amp, speed, off = 0) => (o, t) => { o.rotation.z = sin(t * speed + off) * amp; o.rotation.x = cos(t * speed * 0.7 + off) * amp * 0.5; };
 
 export const WILD = {
   // The Sunken City
@@ -151,4 +195,5 @@ export const WILD = {
       { toy: [...base, [ball, '#3f9a4c', [0, -0.02, 0.35], [1.35, 0.17, 0.72]]], shine: [[ball, '#2fc6d8', [0, 0.08, 0.4], [1.1, 0.12, 0.54]]], kids: [palm(-1.05, -0.2, 2.1, 1), palm(0.75, -0.5, 1.6, 4), { neon: [[torus(0.5, 0.025, 40), '#7ff0ff', [0, 0, 0], 1, [PI / 2, 0, 0]]], at: [0, 0.21, 0.42], move: (o, t) => { const u = t * 0.5 % 1; o.scale.set(0.2 + u * 1.5, 1, 0.12 + u * 0.75); o.visible = u < 0.85; } }] },
     ];
   },
+  ...MORE,
 };

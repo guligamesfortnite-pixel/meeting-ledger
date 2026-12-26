@@ -47,3 +47,8 @@ export function build(def, mats, movers = []) {
   if (def.at) o.position.set(...def.at); if (def.rot) o.rotation.set(...def.rot); if (def.size) o.scale.setScalar(def.size);
   for (const kid of def.kids ?? []) o.add(build(kid, mats, movers)); if (def.move) movers.push([o, def.move]); return o;
 }
+
+// Bent tubes, things in a ring, and a gentle sway.
+export const curve = (pts, r, n = 14, around = 10) => taper(pts, typeof r === 'function' ? r : () => r, n, around);
+export const arcOf = (n, f) => Array.from({ length: n }, (_, i) => f(i / n * Math.PI * 2, i));
+export const sway = (amp, speed, off = 0) => (o, t) => { o.rotation.z = Math.sin(t * speed + off) * amp; o.rotation.x = Math.cos(t * speed * 0.7 + off) * amp * 0.5; };

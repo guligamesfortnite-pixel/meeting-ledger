@@ -2,6 +2,7 @@
 // so tools/fairness-test.mjs can play thousands of metres without a browser.
 
 import { BAD, GOOD } from './powers.js';
+import { KICK, KICK_UP, KICK_VY, LANE, Road } from './road.js';
 
 export const G = 30;
 export const R = 0.9;              // cheese wheel radius
@@ -45,7 +46,9 @@ function rng(seed) {
 const stretch = (x) => Math.max(1, speedAt(x) / 7.4);
 
 // Milestones. At each one a ramp or a swing throws the mouse through a portal into the next world.
-export const LAND_COUNT = 10;
+export const LAND_COUNT = 15;
+// Two more worlds are mountains, and those are played from behind the mouse: 15 goes up, 16 goes down (see road.js).
+export const CLIMB = 15;
 export const gateAt = (i) => [250, 550, 900, 1300][i] ?? 1300 + 450 * (i - 3);
 export const RAMP_LEN = 9, RAMP_UP = 5, SWING_LEN = 6.2;
 const FLY_TIME = 2.7, FLY_VX = 14, RELEASE = 0.84;   // seconds, metres per second, and the angle the swing lets go at
@@ -67,12 +70,14 @@ export const FINISH = 500;
 export class Level {
   // flat: an endless empty boardwalk, used behind the item shop. race: where the finish line should stand, or 0 for an endless course.
   constructor(seed, flat = false, race = 0) {
-    this.rand = rng(seed); this.flat = flat; this.race = race; this.finishX = Infinity; this.lines = [];
+    this.rand = rng(seed); this.flat = flat; this.race = race; this.finishX = Infinity; this.lines = []; this.caves = [];
     this.solids = []; this.traps = []; this.forks = []; this.cheeses = []; this.powers = [];
     // Powers have their own dice, so they never change the course itself.
     this.luck = rng(seed ^ 0x5bd1e995); this.nextPower = 42; this.given = 0; this.lastPower = '';
     this.id = 1; this.time = 0;
     this.land = 0; this.w = 0; this.bag = Array.from({ length: LAND_COUNT - 1 }, (_, i) => i + 1); this.gates = []; this.sinceShape = 0; this.fate = rng(seed ^ 0x2f6e2b1);
+    // The first mountain waits behind the first or the second milestone, the other one two milestones later.
+    this.peaks = rng(seed ^ 0x71c3a5e7); this.peakAt = race || flat ? Infinity : this.peaks() < 0.5 ? 0 : 1; this.down = this.peaks() < 0.5; this.shift = 0; this.count = 1;
     this.sinceMover = 0; this.sinceFork = 0; this.lastKind = '';
     this.plat(-22, 24, 0);
     this.x = 24; this.top = 0;
@@ -109,7 +114,7 @@ export class Level {
   segment() {
     if (this.flat) { this.plat(this.x, this.x + 21, this.top); this.x += 21; return; }
     if (this.race && this.x >= this.race) { this.goal(); return; }
-    if (this.x >= gateAt(this.land)) { this.gate(); return; }
+    if (this.x >= gateAt(this.land) + this.shift) { this.gate(); return; }
     const x = this.x, d = clamp((x - 115) / 1100, 0, 1), easy = x < 118;
     this.sinceMover++; this.sinceFork++; this.sinceShape++;
     if (x > 150 && this.sinceShape > 2 && this.rand() < 0.42) { this.sinceShape = 0; this.shape(); return; }
@@ -166,7 +171,7 @@ export class Level {
   // An empty run-up, then the ramp or the swing, and a long empty landing in the next world.
   gate() {
     const n = this.land, k = stretch(this.x), swing = n === 1 || (n > 1 && this.fate() < 0.4), top = this.top;
-    const s = this.plat(this.x + 2.2, this.x + 2.2 + (swing ? 17 : 13) * k, top), g = { id: this.id++, kind: swing ? 'swing' : 'ramp', top, x0: s.x1, x1: s.x1 + RAMP_LEN, land: n + 1, w: this.w, to: this.nextWorld() };
+    const s = this.plat(this.x + 2.2, this.x + 2.2 + (swing ? 17 : 13) * k, top), g = { id: this.id++, kind: swing ? 'swing' : 'ramp', top, x0: s.x1, x1: s.x1 + RAMP_LEN, land: ++this.count, w: this.w, to: 0 }, peak = n === this.peakAt; g.to = peak ? CLIMB + (this.down ? 1 : 0) : this.nextWorld();
     if (swing) {
       g.hx = s.x1 + 3.2; g.hy = top + 1.6 + R; g.x1 = g.hx; g.py = g.hy + SWING_LEN;
       g.sx = g.hx + SWING_LEN * Math.sin(RELEASE); g.sy = g.py - SWING_LEN * Math.cos(RELEASE); g.vy = 15.7; g.turn = RELEASE;
@@ -176,9 +181,17 @@ export class Level {
       this.row(s.x1 - 5.4, top, 4); for (let i = 0; i < 4; i++) this.cheese(s.x1 + 2 + i * 1.7, rampY(g, s.x1 + 2 + i * 1.7) + 1.3);
     }
     g.ex = g.sx + FLY_VX * FLY_TIME; g.ey = R; this.gates.push(g);
-    for (const u of [0.12, 0.18, 0.24, 0.3, 0.7, 0.76, 0.82, 0.88]) this.cheese(...flyPoint(g, u));
+    for (const u of [0.12, 0.18, 0.24, 0.3, 0.7, 0.76, 0.82, 0.88]) { this.cheese(...flyPoint(g, u)); if (peak && u > 0.5) this.cheeses.at(-1).hill = true; }
+    if (peak) { this.mountain(g, k); return; }
     this.land++; this.w = g.to; const e = g.landing = this.plat(g.ex - 7, g.ex + 17 * k, 0);
     this.x = e.x1; this.top = 0; this.sinceMover = this.sinceFork = 0;
+  }
+
+  // The portal opens onto a mountain road. Its cave comes out on a long empty boardwalk in the next world.
+  mountain(g, k) {
+    const r = g.road = new Road(g.ex - 12, 27, speedAt, this.down, this.peaks, () => this.id++, clamp((g.ex - 250) / 1300, 0, 1)); g.landing = r.pad; r.w = r.pad.w = g.to; r.to = this.w = this.nextWorld(); r.land = ++this.count; this.cheeses.push(...r.cheeses);
+    this.peakAt += this.shift ? 3 : 2; this.down = !this.down; this.land++; const e = r.exit = this.plat(r.x1 - 6, r.x1 + 19 * k, 0); this.shift += e.x1 - g.ex;
+    this.caves.push({ id: this.id++, x: r.x1, w: r.to }); this.x = e.x1; this.top = 0; this.sinceMover = this.sinceFork = 0;
   }
 
   // Adds the next long platform with whatever sits on it.
@@ -248,18 +261,18 @@ export class Level {
   prune(x) {
     const keep = (a, right) => { while (a.length && right(a[0]) < x) a.shift(); };
     keep(this.solids, (s) => s.x1 + 3); keep(this.traps, (s) => s.x + 2);
-    keep(this.forks, (s) => s.px + 8); keep(this.cheeses, (s) => s.x + 2); keep(this.powers, (s) => s.x + 2); keep(this.gates, (s) => s.ex - 8);
+    keep(this.forks, (s) => s.px + 8); keep(this.cheeses, (s) => s.x + 2); keep(this.powers, (s) => s.x + 2); keep(this.gates, (s) => s.ex - 8); keep(this.caves, (s) => s.x + 8);
   }
 }
 
 export function newPlayer() {
-  return { x: 0, y: R, vx: speedAt(0), vy: 0, ground: null, coyote: 0, alive: true, cheese: 0, spin: 0, fx: {}, aired: false, ride: null, far: 0 };
+  return { x: 0, y: R, vx: speedAt(0), vy: 0, ground: null, coyote: 0, alive: true, cheese: 0, spin: 0, fx: {}, aired: false, ride: null, far: 0, road: null, lane: 0, side: 0, up: 0, z: 0 };
 }
 
 export function canJump(p) { return p.alive && !p.ride && (p.ground || p.coyote > 0 || (p.fx.double > 0 && !p.aired)); }
 export function jump(p, c) {
   if (!p.ground && p.coyote <= 0) p.aired = true;   // the second jump of a double jump
-  p.vy = jumpVy(c); p.vx = speedAt(p.x) + AIR_BOOST * c; p.ground = null; p.coyote = 0;
+  p.vy = jumpVy(c); p.vx = Math.max(p.road ? p.vx : 0, speedAt(p.x) + AIR_BOOST * c); p.ground = null; p.coyote = 0;
 }
 
 function boxDist(px, py, x0, x1, y0, y1) {
@@ -296,10 +309,33 @@ function ride(p, dt, events) {
   } else {
     const u = Math.min(1, r.t / FLY_TIME); at = flyPoint(g, u); r.turn = g.turn * (1 - ease(u * 1.5)) - Math.PI * 2 * ease((u - 0.12) / 0.76);
     if (u >= 0.5 && !r.through) { r.through = true; events.push({ type: 'world', land: g.land, w: g.to }); }
-    if (u >= 1) { p.ride = null; p.x = g.ex; p.y = g.ey; p.vx = FLY_VX; p.vy = 0; p.ground = g.landing; events.push({ type: 'land', impact: 14 }, { type: 'arrive' }); return; }
+    if (u >= 1) { p.ride = null; p.x = g.ex; p.y = g.ey; p.vx = FLY_VX; p.vy = 0; p.ground = g.landing; p.road = g.road ?? null; p.lane = p.side = p.up = p.z = 0; events.push({ type: 'land', impact: 14 }, { type: 'arrive' }); return; }
   }
   const k = 1 - ease(r.age / 0.35); p.x = at[0] + r.dx * k; p.y = at[1] + r.dy * k; p.vx = (p.x - x) / dt; p.vy = (p.y - y) / dt; p.spin -= (r.phase === 'swing' ? 1 : 9) * dt / R;
   if (done) { r.phase = 'fly'; r.t = 0; p.vx = FLY_VX; events.push({ type: 'launch' }); }
+}
+
+// One lane to the left (-1) or right (1), only on a mountain road.
+export function steer(p, d) { const to = clamp(p.lane + d, -1, 1); if (!p.road || !p.alive || to === p.lane) return false; p.lane = to; return true; }
+// Rolling along a mountain road. up is the height above the road, side the distance from its middle.
+function climb(p, dt, events) {
+  const r = p.road, from = p.x, base = speedAt(p.x) + (r.down ? 1.4 : 0.3); p.vx += (base - p.vx) * Math.min(1, dt * (p.ground ? 5 : 0.5)); p.x += p.vx * dt;
+  p.side += clamp((p.lane * LANE - p.side) * 11, -12, 12) * dt;
+  for (const k of r.kicks) if (from < k.x && p.x >= k.x) { p.up = Math.max(p.up, KICK_UP); p.vy = KICK_VY; p.ground = null; p.coyote = 0; p.aired = false; events.push({ type: 'kick' }); }
+  const floor = r.floor(p.x), hole = r.hole(p.x);
+  if (p.ground) { p.up = floor; p.vy = 0; if (hole) { p.ground = null; p.coyote = 0.09; } }
+  else {
+    p.coyote -= dt; p.vy -= G * dt; p.up += p.vy * dt;
+    if (hole) { if (p.up < -0.5) { p.y = r.height(p.x) + R + p.up; p.alive = false; events.push({ type: 'crash', kind: 'fall' }); return; } }
+    else if (p.up <= floor && p.vy <= 0) { events.push({ type: 'land', impact: -p.vy }); p.up = floor; p.vy = 0; p.ground = r.pad; p.aired = false; }
+  }
+  p.y = r.height(p.x) + R + p.up; p.z = r.centre(p.x) + p.side; p.spin -= p.vx * dt / R;
+  for (const o of r.items) {
+    if (Math.abs(o.x - p.x) > 12) continue;
+    // Something the mouse is already rolling past no longer counts, so a quick turn never clips it.
+    const ahead = r.where(o, p.x) - p.x; if (ahead < o.len + 0.45 && ahead > -0.35 && Math.abs(o.side - p.side) < o.half + 0.5 && p.up < o.top) { p.alive = false; events.push({ type: 'crash', kind: o.kind }); return; }
+  }
+  if (p.x >= r.x1) { p.road = null; p.lane = p.side = p.up = p.z = 0; p.y = R; p.vy = 0; p.ground = r.exit; p.coyote = 0; events.push({ type: 'world', land: r.land, w: r.to, cave: true }); }
 }
 
 // Where a racer comes back after a fall: the last spot behind them with a clear stretch of boardwalk ahead.
@@ -313,6 +349,7 @@ export function comeBack(lvl, x) {
 // Advances the player one small step. Returns what happened.
 export function step(p, lvl, dt, events = []) {
   if (p.ride || board(p, lvl, events)) { ride(p, dt, events); return collect(p, lvl, dt, events); }
+  if (p.road) { climb(p, dt, events); return p.alive ? collect(p, lvl, dt, events) : events; }
   const base = speedAt(p.x);
   if (p.ground) {
     p.vx += (base - p.vx) * Math.min(1, dt * 6);
@@ -361,10 +398,10 @@ function collect(p, lvl, dt, events) {
   for (const c of lvl.cheeses) {
     if (p.fx.magnet > 0 && !c.taken && c.x < p.x + 11 && c.x > p.x - 5) {
       // Pulled in faster and faster.
-      c.pull = Math.min(34, (c.pull ?? 4) + 46 * dt); const dx = p.x - c.x, dy = p.y + 0.6 - c.y, l = Math.hypot(dx, dy) || 1, m = Math.min(l, (c.pull + p.vx) * dt); c.x += dx / l * m; c.y += dy / l * m;
+      c.pull = Math.min(34, (c.pull ?? 4) + 46 * dt); const dx = p.x - c.x, dy = p.y + 0.6 - c.y, dz = p.z - (c.z ?? 0), l = Math.hypot(dx, dy, dz) || 1, m = Math.min(l, (c.pull + p.vx) * dt); c.x += dx / l * m; c.y += dy / l * m; if (c.z !== undefined) c.z += dz / l * m;
     }
-    if (c.x > p.x + 3) continue;
-    if (!c.taken && (Math.hypot(c.x - p.x, c.y - p.y) < R + 0.38 || Math.hypot(c.x - p.x, c.y - hy) < 0.95)) { c.taken = true; p.cheese++; events.push({ type: 'collect', x: c.x, y: c.y }); }
+    if (c.x > p.x + 3 || Math.abs((c.z ?? 0) - p.z) > 1.35) continue;
+    if (!c.taken && (Math.hypot(c.x - p.x, c.y - p.y) < R + 0.38 || Math.hypot(c.x - p.x, c.y - hy) < 0.95)) { c.taken = true; p.cheese++; events.push({ type: 'collect', x: c.x, y: c.y, z: c.z ?? 0 }); }
   }
   return events;
 }

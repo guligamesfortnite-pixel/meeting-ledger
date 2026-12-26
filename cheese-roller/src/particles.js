@@ -6,7 +6,7 @@ const rand = (a, b) => a + Math.random() * (b - a);
 
 export class Particles {
   constructor(scene) {
-    this.crumbs = [1, 0.62, 0.1];
+    this.crumbs = [1, 0.62, 0.1]; this.z = 0;   // z: how far to the side the mouse is, on a mountain road
     const map = dot();
     this.pools = { soft: this.pool(scene, 260, THREE.NormalBlending, map), glow: this.pool(scene, 260, THREE.AdditiveBlending, map) };
     const N = this.R = 70;
@@ -19,12 +19,12 @@ export class Particles {
     const g = new THREE.BufferGeometry(), A = (n, k) => { const a = new THREE.BufferAttribute(new Float32Array(N * k), k); a.setUsage(THREE.DynamicDrawUsage); g.setAttribute(n, a); return a; };
     const pos = A('position', 3), col = A('tint', 4), size = A('size', 1), u = { map: { value: map }, px: { value: 1 } };
     const pts = new THREE.Points(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending, uniforms: u,
-      vertexShader: 'attribute vec4 tint; attribute float size; uniform float px; varying vec4 c; void main(){ c = tint; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = size * px / -mv.z; }',
+      vertexShader: 'attribute vec4 tint; attribute float size; uniform float px; varying vec4 c; void main(){ c = tint; vec4 mv = modelViewMatrix * vec4(position, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = size * px / -mv.z; c.a *= smoothstep(2., 6.5, -mv.z); }',
       fragmentShader: 'uniform sampler2D map; varying vec4 c; void main(){ gl_FragColor = vec4(c.rgb, c.a * texture2D(map, gl_PointCoord).a); }' }));
     pts.frustumCulled = false; pts.renderOrder = 40; scene.add(pts);
     return { N, pos, col, size, u, i: 0, p: Array.from({ length: N }, () => ({ life: 0 })) };
   }
-  add(kind, o) { const k = this.pools[kind], p = k.p[k.i]; k.i = (k.i + 1) % k.N; Object.assign(p, { vx: 0, vy: 0, vz: 0, g: 0, drag: 0, grow: 0, a: 1, z: 0 }, o); p.max = p.life; }
+  add(kind, o) { const k = this.pools[kind], p = k.p[k.i]; k.i = (k.i + 1) % k.N; Object.assign(p, { vx: 0, vy: 0, vz: 0, g: 0, drag: 0, grow: 0, a: 1, z: 0 }, o); p.z += this.z; p.max = p.life; }
 
   dust(x, y, power, wet, tint) {
     const n = Math.round(6 + power * 14);

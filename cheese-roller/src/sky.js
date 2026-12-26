@@ -90,6 +90,30 @@ export class Sky {
           // Smoke lit from below by the fire.
           float n = cloudy(vec2(x * 2.4 + uTime * .05, y * 3.2 - uTime * .09) + cloudy(vec2(x * 1.7, y * 2. + uTime * .06)) * 1.4); c = mix(c, vec3(.06, .02, .05), smoothstep(.42, .75, n) * smoothstep(.5, .95, y) * .85);
           c += vec3(1.7, .42, .08) * pow(n, 3.) * smoothstep(1., .35, y) * (1.1 + .35 * sin(uTime * 1.7) + .2 * sin(uTime * 4.3));
+        } else if (uFx > 10.5) {
+          // A mountain morning: a low sun with turning rays and slow white clouds.
+          vec2 d = p - vec2(uAspect * .72, .74); float r = length(d), a = atan(d.y, d.x); c += vec3(1., .8, .42) * (exp(-r * 4.5) * .5 + .13 * pow(.5 + .5 * sin(a * 14. + uTime * .15), 4.) * exp(-r * 1.3)); c = mix(c, vec3(1.7, 1.5, 1.05), smoothstep(.075, .069, r));
+          vec2 q = vec2(x * 2.6 + uTime * .02, y * 6.5); float n = cloudy(q + cloudy(q * 1.7 + 3.) * .6), m = cloudy(q + vec2(.12, -.22) + cloudy(q * 1.7 + 3.) * .6); c = mix(c, mix(vec3(.72, .8, .93), vec3(1.08, 1.04, .98), smoothstep(-.05, .16, n - m + .06)), smoothstep(.5, .66, n) * smoothstep(.4, .62, y) * .92);
+        } else if (uFx > 9.5) {
+          // Bedroom wallpaper: soft stripes and slowly turning stars.
+          float u = x * .8, st = smoothstep(.0, .015, abs(fract(u * 5.) - .5) - .25); c *= mix(.965, 1.04, st); vec2 q = vec2(u * 5. , y * 5.), id = floor(q), f = fract(q) - .5;
+          if (mod(id.x + id.y, 2.) < .5) { float a = atan(f.y, f.x) + uTime * .3 * (hash(id) > .5 ? 1. : -1.), r = length(f), k = abs(fract(a / 6.2832 * 5.) - .5) * 2.; float s = smoothstep(.02, -.02, r - mix(.11, .25, k * k)); c = mix(c, mix(vec3(1.2, 1.02, .5), vec3(1.25, .8, .9), step(.5, hash(id + 7.))), s * .75 * smoothstep(.3, .5, y)); }
+        } else if (uFx > 8.5) {
+          // A haunted moon behind torn clouds, and a green breath from the ground.
+          vec2 d = p - vec2(uAspect * .68, .7); float r = length(d), R = .2; vec3 moon = vec3(1.15, 1.22, .72) * (.8 + .35 * cloudy(d * 9. + 4.)); c += vec3(.4, .5, .25) * exp(-r * 4.2); c = mix(c, moon, smoothstep(R, R - .006, r));
+          float n = cloudy(vec2(x * 1.6 + uTime * .035, y * 8.)); c = mix(c, vec3(.1, .06, .2), smoothstep(.5, .78, n) * smoothstep(.4, .7, y) * .8); c += vec3(.12, .5, .16) * pow(cloudy(vec2(x * 3. - uTime * .05, y * 4. - uTime * .12)), 2.) * smoothstep(.62, .2, y) * 1.3;
+        } else if (uFx > 7.5) {
+          // A warm sun, turning rays and a rainbow.
+          vec2 d = p - vec2(uAspect * .8, .8); float r = length(d), a = atan(d.y, d.x); c = mix(c, vec3(1.7, 1.55, 1.05), smoothstep(.1, .094, r)); c += vec3(1., .85, .45) * (exp(-r * 6.) * .5 + .14 * pow(.5 + .5 * sin(a * 16. + uTime * .22), 4.) * exp(-r * 1.5));
+          vec2 e = p - vec2(uAspect * .36, .22); float b = (length(e) - .5) / .13; if (b > 0. && b < 1.) c += (.5 + .5 * cos(6.2832 * (vec3(.0, .33, .67) + .95 - b * .8))) * .26 * sin(b * 3.1416) * smoothstep(.3, .55, y);
+        } else if (uFx > 6.5) {
+          // The eye of the storm: clouds winding round a bright hole, lit from inside.
+          vec2 d = (p - vec2(uAspect * .5, .9)) * vec2(1., 2.1); float r = length(d), w = 1.5 / (r + .22) + uTime * .12; vec2 q = mat2(cos(w), -sin(w), sin(w), cos(w)) * d; float n = cloudy(q * 4.6 + 9.); float up = smoothstep(.42, .72, y);
+          c = mix(c, mix(vec3(.05, .08, .17), vec3(.5, .66, .86), smoothstep(.3, .75, n)), up * .8); c += vec3(.5, .8, 1.1) * exp(-r * 7.) * .9; float k = floor(uTime * 9.), z = pow(hash(vec2(k, 3.)), 9.); c += vec3(.55, .75, 1.3) * z * exp(-length(d - (vec2(hash(vec2(k, 1.)), hash(vec2(k, 2.))) - .5) * vec2(1.6, .7)) * 4.) * up;
+        } else if (uFx > 5.5) {
+          // Northern lights over the treetops, and slanting beams.
+          for (int i = 0; i < 3; i++) { float f = float(i), h = .66 + f * .1 + .055 * sin(x * (2.4 + f) + uTime * (.25 + f * .07) + f * 2.) + .02 * sin(x * 9. - uTime * .5), v = (y - h); float curtain = smoothstep(-.012, .012, v) * exp(-max(0., v) * 9.) * (.45 + .55 * pow(.5 + .5 * sin(x * 46. + sin(x * 13. + uTime) * 3. + f), 2.)); c += mix(vec3(.15, 1., .6), vec3(.75, .3, 1.1), clamp(v * 5. + f * .2, 0., 1.)) * curtain * .55; }
+          float a = (p.x - uAspect * .9) / (1.6 - y); c += vec3(.45, .9, .45) * pow(.5 + .5 * sin(a * 17. + uTime * .2), 5.) * smoothstep(.1, .95, y) * .22;
         } else {
           // Enormous clockwork, faint behind the clouds.
           float g = cogwheel(p - vec2(uAspect * .74, .82), .36, 26., uTime * .07) + cogwheel(p - vec2(uAspect * .74 - .5, 1.02), .19, 14., -uTime * .13 + .1) + cogwheel(p - vec2(uAspect * .16, .74), .24, 18., -uTime * .1);
@@ -170,6 +194,11 @@ export class Sky {
           if (kind < 1.5) { float r = f2(p * .22); c = mix(vec3(.1, .42, .5), vec3(.62, .66, .46), smoothstep(.2, .75, r + sin(p.y * 1.7 + n(p * .4) * 5.) * .07)); vec2 k = cell(p * .42 + vec2(t * .12, 0.)); c += vec3(.55, 1., .85) * pow(1. - min(1., k.y * 1.6), 5.) * .38; }
           else if (kind < 2.5) { vec2 q = p * .2 + vec2(t * .07, 0.) + f2(p * .3 + t * .05) * .9; vec2 k = cell(q); float crust = smoothstep(.0, .2, k.y), hot = f2(p * .35 - t * .16); c = mix(vec3(1.7, .5, .05), vec3(.1, .025, .045) + vec3(.6, .1, .015) * hot * hot * 1.4, crust); c += vec3(.6, .13, .02) * smoothstep(.62, .8, hot) * (1. + .4 * sin(t * 2.)); }
           else if (kind < 3.5) { vec2 q = p / 3.2; q.y -= t * .55; vec2 w = fwidth(q) * 1.4, g = smoothstep(w + .035, vec2(.02), abs(fract(q) - .5) * -1. + .5); float line = max(g.x, g.y), pulse = pow(.5 + .5 * sin(p.x * .11 - t * 2.4), 12.) ; c = vec3(.035, .012, .12) + mix(vec3(.62, .09, .62), vec3(.12, .8, 1.15), pulse) * line * (.75 + pulse * .8) * smoothstep(8., 26., d + 6.); float b = step(.83, h(floor(q + .5))) * (.5 + .5 * sin(t * 3. + h(floor(q + .5) + 3.) * 30.)); c += vec3(.12, .04, .3) * b; }
+          else if (kind > 8.5) { vec2 q = p / 5.5, id = floor(q), f = abs(fract(q) - .5); float z = h(id), e = smoothstep(.5, .44, max(f.x, f.y)); vec3 k = z < .2 ? vec3(.86, .33, .33) : z < .4 ? vec3(.95, .74, .28) : z < .6 ? vec3(.3, .58, .85) : z < .8 ? vec3(.42, .72, .42) : vec3(.66, .5, .86); c = mix(k * .72, mix(k, vec3(1., .95, .88), .34), e); vec2 g = fract(q) - .5; if (h(id + 5.) > .5) c = mix(c, vec3(1., .95, .88), smoothstep(.02, -.02, abs(length(g) - .22) - .05) * .7); }
+          else if (kind > 7.5) { float a = f2(p * .13 + vec2(t * .13, 0.) + f2(p * .2 - t * .07) * 1.3), b = f2(p * .3 - vec2(t * .2, 0.)); c = mix(vec3(.045, .03, .1), vec3(.2, .42, .3), smoothstep(.38, .78, a)); c += vec3(.12, .42, .12) * smoothstep(.55, .85, b) * a; }
+          else if (kind > 6.5) { float bank = f2(p * .085 + 3.); vec2 q = p * vec2(.35, .8) - vec2(t * .8, 0.) + n(p * .5) * 1.4; vec3 water = mix(vec3(.06, .42, .5), vec3(.24, .72, .7), f2(q)); water += vec3(.8, .9, .8) * smoothstep(.74, .84, n(q * 2.2)) * .55; vec3 grass = mix(vec3(.16, .4, .12), vec3(.48, .7, .22), f2(p * .7)); c = mix(water, grass, smoothstep(.53, .56, bank)); c += vec3(.75, .85, .7) * smoothstep(.03, .0, abs(bank - .53)) * (.45 + .3 * sin(t * 2. + p.x)); }
+          else if (kind > 5.5) { float s = f2(p * vec2(.16, .34) + vec2(t * .35, t * .22)) + .17 * sin(p.x * .32 + p.y * .7 + t * 1.5 + n(p * .3) * 4.); c = mix(vec3(.025, .07, .15), vec3(.2, .4, .56), smoothstep(.3, .85, s)); c += vec3(.62, .76, .9) * smoothstep(.72, .9, s + n(p * 2.4 - t * .6) * .16) * .8; }
+          else if (kind > 4.5) { vec2 k = cell(p * .26); float r = f2(p * .24 + t * .05); c = mix(vec3(.015, .1, .12), vec3(.05, .34, .27), r); c += vec3(.1, .75, .5) * pow(.5 + .5 * sin(k.x * 26. - t * 2.2), 10.) * smoothstep(.75, .3, k.x) * smoothstep(.2, .34, k.x) * .55; float pad = smoothstep(.215, .2, k.x); c = mix(c, vec3(.13, .5, .2) + vec3(.1, .2, .05) * n(p * 3.), pad); c += vec3(.35, 1.2, .6) * smoothstep(.02, .0, abs(k.x - .208)) * .7; }
           else { float r = p.y * 1.5 + p.x * .25 + f2(p * .16) * 7.; float s = sin(r), big = f2(p * .07 + 3.); c = mix(vec3(.5, .2, .19), vec3(.86, .5, .27), .5 + .35 * s + (big - .5) * .9); c += vec3(1.2, .9, .45) * step(.988, h(floor(p * 7.))) * pow(.5 + .5 * sin(t * 2.5 + h(floor(p * 7.) + 2.) * 40.), 6.); }
           float a = smoothstep(82., 46., d); c = mix(haze, c, .3 + .7 * a); gl_FragColor = vec4(c, a); }` }));
     this.ground.renderOrder = -55; this.ground.visible = false; this.ground.frustumCulled = false; this.scene.add(this.ground);
@@ -177,15 +206,15 @@ export class Sky {
 
   // Hill pictures for the other worlds are painted ahead of time, one per call. False when all are done.
   prepare(land) {
-    const style = LANDS[land].hills, maps = this.hillMaps[land] ??= []; if (land === 0 && !maps.length) this.layers.forEach((l) => maps.push(l.u.map.value));
-    if (maps.length > 2) return false; const t = tex.hills(maps.length, style); this.renderer.initTexture(t); maps.push(t); return true;
+    if (LANDS[land].look.hill) return false; const style = LANDS[land].hills, maps = this.hillMaps[land] ??= []; if (land === 0 && !maps.length) this.layers.forEach((l) => maps.push(l.u.map.value));
+    if (maps.length > 2) return false; const t = tex.hills(maps.length, style); this.renderer.initTexture(t); t.image.width = t.image.height = 1; maps.push(t); return true;   // the painting now lives on the graphics card, so its canvas can go
   }
   // Rolls new hills: each row slides, flips and grows by chance.
   scatter() { for (const l of this.layers) { l.roll = Math.random(); l.tall = lerp(0.78, 1.3, Math.random()); l.m.scale.y = l.tall; l.u.dir.value = Math.random() < 0.5 ? -1 : 1; } }
   setLand(land) {
     if (land === this.land) return; this.scatter(); this.prepare(0); while (this.prepare(land));
-    this.land = land; this.look = LANDS[land].look; this.layers.forEach((l, i) => { l.u.map.value = this.hillMaps[land][i]; l.u.glow.value.set(...(LANDS[land].hillGlow ?? [2.4, 1.35, 0.45])); });
-    const f = this.look.flakes; this.snow.visible = !!f; if (f) { this.snow.geometry.setDrawRange(0, f[0]); this.snowU.mixed.value = f[1] ? 0 : 1; this.snowU.mode.value = { bubbles: 1, embers: 2, sand: 3 }[f[2]] ?? 0; this.snowU.light.value = f[2] ? C(f[1]) : this.pal.cl; }
+    this.land = land; this.look = LANDS[land].look; const hill = !!this.look.hill; this.group.visible = this.beams.visible = !hill; if (!hill) this.layers.forEach((l, i) => { l.u.map.value = this.hillMaps[land][i]; l.u.glow.value.set(...(LANDS[land].hillGlow ?? [2.4, 1.35, 0.45])); });
+    const f = this.look.flakes; this.snow.visible = !!f; if (f) { this.snow.geometry.setDrawRange(0, f[0]); this.snowU.mixed.value = f[1] ? 0 : 1; this.snowU.mode.value = { bubbles: 1, embers: 2, sand: 3, fireflies: 4, leaves: 5 }[f[2]] ?? 0; this.snowU.light.value = f[2] ? C(f[1]) : this.pal.cl; }
     this.u.uFx.value = this.look.fx ?? 0; this.ground.visible = !!this.look.floor; this.floorU.kind.value = this.look.floor ?? 0;
     this.globe.visible = !!this.look.planet; Object.assign(this.s, this.getTarget()); this.wet *= this.look.force?.rain === 0 ? 0 : 1; this.envT = 0;
   }
@@ -196,9 +225,9 @@ export class Sky {
     this.snow = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.snowU, transparent: true, depthWrite: false,
       vertexShader: `uniform float t, px, mixed, mode; uniform vec3 cam, light; varying vec4 c; void main(){ vec3 s = position; float k = s.x * 40. + s.y * 17., fall = mix(1.7, .8, mixed) * (.6 + s.z);
         vec3 p = vec3(s.x * 40. + sin(t * .9 + k) * .8 - t * mix(1.6, .3, mixed), s.y * 22. - t * fall, s.z * 13. - 9.);
-        if (mode > .5) p = mode < 1.5 ? vec3(s.x * 40. + sin(t * 1.6 + k) * .4, s.y * 22. + t * (.8 + s.z * 1.6), p.z) : mode < 2.5 ? vec3(s.x * 40. + sin(t * 1.3 + k) * 1.4 + t * .5, s.y * 22. + t * (1.2 + s.z * 2.6), p.z) : vec3(s.x * 40. - t * (4. + s.z * 5.), s.y * 22. + sin(t * 1.1 + k) * 1.2, p.z);
+        if (mode > .5) p = mode < 1.5 ? vec3(s.x * 40. + sin(t * 1.6 + k) * .4, s.y * 22. + t * (.8 + s.z * 1.6), p.z) : mode < 2.5 ? vec3(s.x * 40. + sin(t * 1.3 + k) * 1.4 + t * .5, s.y * 22. + t * (1.2 + s.z * 2.6), p.z) : mode < 3.5 ? vec3(s.x * 40. - t * (4. + s.z * 5.), s.y * 22. + sin(t * 1.1 + k) * 1.2, p.z) : mode < 4.5 ? vec3(s.x * 40. + sin(t * .7 + k) * 1.6, s.y * 22. + sin(t * .9 + k * 1.7) * 1.3, p.z) : vec3(s.x * 40. - t * 1.3 + sin(t * 1.4 + k) * 1.3, s.y * 22. - t * (.9 + s.z), p.z);
         p.x = mod(p.x - cam.x, 40.) - 20. + cam.x; p.y = mod(p.y - cam.y, 22.) - 12. + cam.y;
-        c = vec4(mix(light * 1.1, .55 + .45 * cos(6.283 * (s.y * 5. + vec3(0., .33, .67))), mixed), .9); vec4 mv = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = px * (.12 + .16 * s.y) * (mode > .5 && mode < 1.5 ? 1.5 : mode > 1.5 ? .8 : 1.) / -mv.z; if (mode > 1.5 && mode < 2.5) c.rgb *= 1.4 + 1.4 * sin(t * 6. + k); }`,
+        c = vec4(mix(light * 1.1, .55 + .45 * cos(6.283 * (s.y * 5. + vec3(0., .33, .67))), mixed), .9); vec4 mv = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = px * (.12 + .16 * s.y) * (mode > .5 && mode < 1.5 ? 1.5 : mode > 1.5 ? .8 : 1.) / -mv.z; if (mode > 1.5 && mode < 2.5) c.rgb *= 1.4 + 1.4 * sin(t * 6. + k); if (mode > 3.5 && mode < 4.5) { c.rgb *= 2.2; c.a *= smoothstep(-.2, .8, sin(t * 1.9 + k * 3.)); } if (mode > 4.5) { c.rgb *= .6 + .5 * s.x; gl_PointSize *= 1.3; } }`,
       fragmentShader: 'uniform sampler2D map; uniform float mode; varying vec4 c; void main(){ float a = smoothstep(.1, .7, texture2D(map, gl_PointCoord).a); if (mode > .5 && mode < 1.5) { vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); a = smoothstep(.95, .82, r) * (.16 + .7 * smoothstep(.55, .85, r)) + smoothstep(.24, .12, length(q + vec2(.32, .36))) * .9; } gl_FragColor = vec4(c.rgb, c.a * a); }' }));
     this.snow.visible = false; this.snow.frustumCulled = false; this.snow.renderOrder = 55; this.scene.add(this.snow);
   }
@@ -310,7 +339,7 @@ export class Sky {
     const p = this.pal, u = this.u, clear = 1 - clamp(s.overcast * 1.35, 0, 1), night = this.night = 1 - smooth(s.alt, -9, 1);
     this.drift += dt * (0.6 + s.wind * 0.07);
 
-    u.uTime.value = t; u.uAspect.value = cam.aspect; u.uCamX.value = cam.position.x * 0.006;
+    u.uTime.value = t; u.uAspect.value = cam.aspect; u.uCamX.value = this.look.hill ? (focus.yaw ?? 0) * 0.9 : cam.position.x * 0.006;
     if (this.ground.visible) this.ground.position.set(cam.position.x, -7.6 + (cam.position.y - 3.4) * 0.5, 0);
     u.uSun.value.set(lerp(0.13, 0.87, s.day), 0.38 + 0.48 * clamp((s.alt + 6) / 46, 0, 1) ** 0.33);
     u.uMoon.value.set(cam.aspect < 1 ? 0.7 : 0.62, 0.77);
@@ -341,7 +370,7 @@ export class Sky {
 
     this.rainM.visible = s.rain > 0.02; this.rainU.amt.value = s.rain; this.rainU.t.value = t % 600; this.rainU.slant.value = clamp(s.wind * 0.0125, 0.05, 0.5);
     this.rainU.cam.value.set(cam.position.x, cam.position.y - 2, 0); this.rainU.col.value.copy(p.cl).lerp(new THREE.Color(0.85, 0.93, 1.1), 0.6);
-    this.fly.a.value = clear * night * (1 - s.rain); this.flies.visible = this.fly.a.value > 0.02; this.fly.t.value = t; this.fly.px.value = px; this.fly.cam.value.copy(cam.position);
+    this.fly.a.value = clear * night * (1 - s.rain); this.flies.visible = this.fly.a.value > 0.02 && !this.look.hill; this.fly.t.value = t; this.fly.px.value = px; this.fly.cam.value.copy(cam.position);
 
     this.snowU.cam.value.copy(cam.position); this.snowU.px.value = px; if (this.globe.visible) this.globe.position.set(cam.aspect < 1 ? 7 : 26, 15 + cy * 0.95, -116);
 
@@ -352,8 +381,8 @@ export class Sky {
     this.hemi.color.copy(p.hs); this.hemi.groundColor.copy(p.hg); this.hemi.intensity = p.hI + fl * 2.2;
     this.light.color.copy(p.sun); this.light.intensity = p.sunI + fl * 1.5;
     const sx = lerp(-13, 13, lerp(s.day, 0.62, night)), sy = lerp(9, 25, smooth(Math.abs(s.alt), 0, 40));
-    this.light.position.set(focus.x + sx * (1 - 0.4 * night) + 0.01, focus.y + sy, 15); this.light.target.position.set(focus.x + 2, focus.y, 0);
-    const f = this.scene.fog; f.color.copy(p.haze); f.near = lerp(32, 13, s.fog) - s.rain * 5; f.far = lerp(150, 46, Math.sqrt(s.fog)) - s.rain * 40;
+    this.light.position.set(focus.x + sx * (1 - 0.4 * night) + 0.01, focus.y + sy, 15 + (focus.z ?? 0)); this.light.target.position.set(focus.x + 2, focus.y, focus.z ?? 0);
+    const f = this.scene.fog; f.color.copy(p.haze); f.near = lerp(32, 13, s.fog) - s.rain * 5; f.far = lerp(150, 46, Math.sqrt(s.fog)) - s.rain * 40; if (this.look.hill) { f.near = 55; f.far = 330; }
 
     this.envT -= dt;
     if (this.envT < 0) {
