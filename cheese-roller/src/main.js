@@ -23,6 +23,7 @@ import { Online } from './online.js';
 import { BRIE, Brie, LEAD, Line, Rival, pickRun } from './race.js';
 import { Sheets, clock } from './sheets.js';
 import { LANDS } from './lands.js';
+import { herd } from './wonders.js';
 import { Mountain } from './mountain.js';
 import { challenge, timeLeft } from './daily.js';
 import { thumbnail } from './thumbs.js';
@@ -119,7 +120,7 @@ function setLand(n, road = null) { const L = LANDS[n]; if (road) mountain.show(r
 // Everything a world needs is made while nobody is waiting for it, the next world on the course first.
 const jobs = LANDS.slice(1).filter((L) => !L.look.hill).flatMap((_, i) => {
   const w = i + 1, g = new THREE.Group(), ready = (o) => { renderer.setRenderTarget(composer.renderTarget1); const p = renderer.compileAsync(o, camera, scene); renderer.setRenderTarget(null); return p; };
-  return [() => sky.prepare(w), () => sky.prepare(w), () => sky.prepare(w), ...world.lands.scenery(w).map((rig) => () => g.add(build(rig, world.lands))), () => world.wonders.prepare(w),
+  return [() => sky.prepare(w), () => sky.prepare(w), () => sky.prepare(w), ...herd(w).map((a) => () => a.warm()), ...world.lands.scenery(w).map((rig) => () => g.add(build(rig, world.lands))), () => world.wonders.prepare(w),
     () => { g.add(world.platform({ type: 'plat', x0: 0, x1: 9, top: 0, w }), world.gate({ kind: i % 2 ? 'swing' : 'ramp', land: i + 2, w, to: (w + 1) % LANDS.length, top: 0, x0: 0, x1: 9, hx: 0, hy: 0, py: 0, sx: 0, sy: 0, ex: 1, ey: 0, vy: 1 })); return ready(g); },
     () => { const s = world.wonders.sets[w]; if (s) { ready(s.root); ready(sky.ground); } }].map((run) => ({ w, run }));
 });

@@ -1,6 +1,7 @@
 // Building blocks for scenery: simple coloured shapes that are joined into one, and rigs whose parts move.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { matOf } from './beasts.js';
 import { taper } from './shapes.js';
 
 // Joins coloured parts into one shape, so a whole snowman costs no more to draw than a ball.
@@ -37,13 +38,15 @@ export const torus = (r, w, around = 48, arc = Math.PI * 2) => new THREE.TorusGe
 export const fade = (a, b, y0, y1) => { const A = new THREE.Color(a), B = new THREE.Color(b); return (p, c) => c.copy(A).lerp(B, Math.min(1, Math.max(0, (p.y - y0) / (y1 - y0)))); };
 
 // A rig is { toy, metal, shine, neon, ray, holo: lists of parts; at, rot, size; kids: more rigs; move(o, t): how it moves }.
+// beast: an animal from creatures.js or wildlife.js; geo: shapes that are finished already.
 // Glowing boxes and tiny balls are seen small or flat, so they get simpler shapes.
 const plain = new THREE.BoxGeometry(1, 1, 1), dot = new THREE.SphereGeometry(1, 10, 7), small = (s) => (typeof s === 'number' ? s : Math.max(...(s ?? [1]))) < 0.16;
 const lean = (k) => ([g, ...rest]) => [g === box && k !== 'toy' && k !== 'metal' ? plain : g === ball && small(rest[2]) ? dot : g, ...rest];
 const KINDS = ['toy', 'metal', 'shine', 'neon', 'ray', 'holo'];
 export function build(def, mats, movers = []) {
   const o = new THREE.Group(); def.geo ??= Object.fromEntries(KINDS.filter((k) => def[k]?.length).map((k) => [k, join(def[k].map(lean(k)))]));
-  for (const [k, g] of Object.entries(def.geo)) { const m = new THREE.Mesh(g, mats[k]); if (k === 'ray' || k === 'holo') m.renderOrder = 30; o.add(m); }
+  for (const [k, g] of Object.entries(def.geo)) { const m = new THREE.Mesh(g, KINDS.includes(k) ? mats[k] : matOf(mats, k)); if (k === 'ray' || k === 'holo') m.renderOrder = 30; o.add(m); }
+  if (def.beast) { const b = def.beast(mats); o.add(b.obj); movers.push([b.obj, (_, t) => b.tick(t)]); }
   if (def.at) o.position.set(...def.at); if (def.rot) o.rotation.set(...def.rot); if (def.size) o.scale.setScalar(def.size);
   for (const kid of def.kids ?? []) o.add(build(kid, mats, movers)); if (def.move) movers.push([o, def.move]); return o;
 }

@@ -76,7 +76,7 @@ export class World {
   setLevel(level) { for (const [id, v] of this.views) this.drop(id, v); this.level = level; }
   drop(id, v) {
     v.obj.removeFromParent(); this.views.delete(id);
-    v.obj.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.geometry && !o.isSprite && !this.shared.has(o.geometry) && !o.geometry.userData.keep) o.geometry.dispose(); if (o.userData.own) o.material.dispose(); });
+    v.obj.traverse((o) => { if (o.isInstancedMesh) o.dispose(); if (o.isSkinnedMesh) o.skeleton.dispose(); if (o.geometry && !o.isSprite && !this.shared.has(o.geometry) && !o.geometry.userData.keep) o.geometry.dispose(); if (o.userData.own) o.material.dispose(); });
   }
 
   sync() {
