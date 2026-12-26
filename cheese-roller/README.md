@@ -20,7 +20,7 @@ The game opens in your browser (or go to http://localhost:5173).
 
 ## Worlds
 
-Milestones wait at 250, 550, 900 and 1300 metres, then every 450. Each one throws you through a portal into another world. You start on The Boardwalk; fourteen others follow in a random order: Snowy Peaks, Candy Land, Crystal Cave, Cheese Moon, The Sunken City, Dragonfire Peak, Clockwork City, Neon Nights, The Golden Sands, Whispering Woods, Thunder Isles, Dino Valley, Haunted Hollow and The Toy Box.
+Milestones wait at 250, 550, 900 and 1300 metres, then every 450. Each one throws you through a portal into another world. A ramp picks the next world for you. A swing lets you choose: the mouse rocks while cards of all the other worlds are up, mountains included, and nothing else happens until you pick one (arrow keys and Space, a click or a tap) or press Surprise me. The second milestone is always a swing. In races the swings don't ask. The start screen shows a random world, and the run begins there; the others follow in a random order: The Boardwalk, Snowy Peaks, Candy Land, Crystal Cave, Cheese Moon, The Sunken City, Dragonfire Peak, Clockwork City, Neon Nights, The Golden Sands, Whispering Woods, Thunder Isles, Dino Valley, Haunted Hollow and The Toy Box.
 
 The last ten are the busiest. Each has its own sky and floor, small moving islands, creatures or machines, and one giant artifact, such as a trident, a pyramid that comes apart or a talking tree. Colours and boardwalks are in `src/realms.js`, the islands there and in `src/isles.js`, the big things in `src/wonders.js` and `src/marvels.js`.
 
@@ -67,7 +67,7 @@ To hide a rude name, add the word to `RUDE` in `netlify/lib/players.mjs`.
 
 ## Daily challenge
 
-One course a day, the same for everyone, changing at midnight in Israel. Beat the goal score for a one-time cheese bonus, and copy your score to send to friends. A link ending in `#daily` opens it directly.
+One course a day, the same for everyone, changing at midnight in Israel. It always starts on The Boardwalk, and so do races. Beat the goal score for a one-time cheese bonus, and copy your score to send to friends. A link ending in `#daily` opens it directly.
 
 ## Item shop
 

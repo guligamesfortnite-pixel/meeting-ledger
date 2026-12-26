@@ -70,7 +70,7 @@ export class World {
       ball: new THREE.SphereGeometry(1, 20, 14), box: new RoundedBoxGeometry(1, 1, 1, 3, 0.06), flag: new THREE.BufferGeometry(),
     };
     this.g.flag.setAttribute('position', new THREE.Float32BufferAttribute([-0.15, 0, 0, 0.15, 0, 0, 0, -0.32, 0], 3)); this.g.flag.computeVertexNormals();
-    this.shared = new Set(Object.values(this.g)); this.badges = {}; this.hide = 0; this.ride = null; this.lands = mats.lands; this.wonders = new Wonders(scene, mats.lands);
+    this.shared = new Set(Object.values(this.g)); this.badges = {}; this.hide = 0; this.ride = null; this.lands = mats.lands; this.aim = new THREE.Color(); this.wonders = new Wonders(scene, mats.lands);
   }
 
   setLevel(level) { for (const [id, v] of this.views) this.drop(id, v); this.level = level; }
@@ -239,7 +239,7 @@ export class World {
     portal.add(own(new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.2, 20, 90), bright(1.5))), own(new THREE.Mesh(new THREE.TorusGeometry(3.75, 0.07, 12, 90), bright(1.1))));
     const swirl = own(new THREE.Mesh(new THREE.CircleGeometry(3.3, 64), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, col: { value: glow } }, vertexShader: 'varying vec2 v; void main(){ v = position.xy / 3.3; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: 'uniform float t; uniform vec3 col; varying vec2 v; void main(){ float r = length(v), a = atan(v.y, v.x), s = .5 + .5 * sin(a * 3. + r * 9. - t * 4.), k = .5 + .5 * sin(a * 5. - r * 14. + t * 3.); vec3 c = mix(col * .55, vec3(1.25), pow(1. - r, 2.) * .8 + s * k * .35); gl_FragColor = vec4(c * (.8 + .5 * s), smoothstep(1., .8, r) * (.55 + .4 * s)); }' })));
-    swirl.renderOrder = 38; portal.add(swirl); g.add(portal); g.userData.portal = portal; g.userData.swirl = swirl; g.userData.gate = d; return g;
+    swirl.renderOrder = 38; portal.add(swirl); portal.children[0].userData.k = 1.5; g.add(portal); g.userData.portal = portal; g.userData.swirl = swirl; g.userData.gate = d; g.userData.glow = glow; return g;
   }
 
   power(p) {
@@ -254,6 +254,8 @@ export class World {
       const d = v.data, o = v.obj;
       if (o.userData.gate) {
         const u = o.userData, r = this.ride?.gate === d ? this.ride : null; u.swirl.material.uniforms.t.value = t; u.portal.children[1].scale.setScalar(1 + Math.sin(t * 3) * 0.03);
+        // On a swing the portal takes the colour of the world that is being looked at.
+        if (d.kind === 'swing') { u.glow.lerp(this.aim.set(LANDS[d.look ?? d.to].glow), Math.min(1, dt * 9)); o.traverse((c) => { if (c.userData.own && c.material.isMeshBasicMaterial) c.material.color.copy(u.glow).multiplyScalar(c.userData.k ??= 1.1); }); }
         u.arrows?.forEach((a, i) => { a.color.set(LANDS[d.to].glow).multiplyScalar(0.55 + 1.3 * Math.max(0, Math.sin(t * 7 - i * 1.1))); });
         if (u.swinging) { u.star.rotation.z = Math.sin(t * 1.2) * 0.12; if (r?.phase === 'swing') { v.free = 0; u.swinging.rotation.z = r.turn; } else { v.free = (v.free ?? 9) + dt; u.swinging.rotation.z = Math.sin(t * 1.6) * 0.05 + 0.84 * Math.exp(-v.free * 0.9) * Math.cos(v.free * 2.3); } }
         continue;

@@ -35,7 +35,7 @@ export const REALMS = [
     fixed: true, bloom: 0.3, force: { ...night, cloud: 0.12 }, moon: 0, stars: 0, sunI: 3, hI: 1.45, fx: 8, floor: 7, sea: 0, flakes: [70, '#9be04a', 'leaves'],
     tint: { top: ['#2f9ad8'], mid: ['#86d6e6'], low: ['#fff0b0'], haze: ['#b6dfae'], near: ['#2c6b3c'], far: ['#74b877'], sun: ['#fff2cc'], hs: ['#d8f4ff'], hg: ['#a8cf72'], cl: ['#ffffff'], cs: ['#a8c8c0'] } } },
   { name: 'Haunted Hollow', glow: '#a5ff6a', key: -4, hills: 'haunted', hillGlow: [2.9, 1.5, 0.25], look: {
-    fixed: true, force: night, moon: 0, stars: 0.8, sunI: 2.1, hI: 1.6, fx: 9, floor: 8, sea: 0, flakes: [70, '#8dffb4', 'fireflies'],
+    fixed: true, bloom: 0.32, force: night, moon: 0, stars: 0.8, sunI: 2.1, hI: 1.6, fx: 9, floor: 8, sea: 0, flakes: [70, '#8dffb4', 'fireflies'],
     tint: { top: ['#150b30'], mid: ['#3a2068'], low: ['#8a62b8'], haze: ['#4a3a78'], near: ['#160e2a'], far: ['#3d2c66'], sun: ['#e4e8ff'], hs: ['#b8a8ff'], hg: ['#6fcf8a'], cl: ['#7a68b0'], cs: ['#261a48'] } } },
   { name: 'The Toy Box', glow: '#ff8fb0', key: 5, hills: 'blocks', hillGlow: [2.4, 1.9, 0.8], look: {
     fixed: true, force: night, moon: 0, stars: 0, sunI: 2, hI: 1.05, bloom: 0.26, fx: 10, floor: 9, sea: 0, flakes: [90, null],

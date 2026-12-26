@@ -32,7 +32,7 @@ export function reach(x, c, dh = 0) {
   return (speedAt(x) + AIR_BOOST * c) * (vy + Math.sqrt(disc)) / G;
 }
 
-function rng(seed) {
+export function rng(seed) {
   let a = seed >>> 0;
   return () => {
     a = (a + 0x6D2B79F5) | 0;
@@ -56,7 +56,7 @@ export const rampY = (g, x) => g.top + RAMP_UP * clamp((x - g.x0) / RAMP_LEN, 0,
 const rampTurn = (g, x) => Math.atan(2 * RAMP_UP / RAMP_LEN * clamp((x - g.x0) / RAMP_LEN, 0, 1));
 const ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); };
 // The swing: a little forward, a big pull back, then one full loop and away.
-const WIND = 1.05, LOOP = 1.7;
+const SWAY = 0.45, WIND = 1.05, LOOP = 1.7;
 function swingAngle(t) {
   if (t < 0.45) return 0.4 * ease(t / 0.45);
   if (t < WIND) return lerp(0.4, -0.73, ease((t - 0.45) / (WIND - 0.45)));
@@ -69,15 +69,18 @@ export const FINISH = 500;
 
 export class Level {
   // flat: an endless empty boardwalk, used behind the item shop. race: where the finish line should stand, or 0 for an endless course.
-  constructor(seed, flat = false, race = 0) {
+  // home: the world it starts in. Only the scenery depends on it, never the course.
+  constructor(seed, flat = false, race = 0, home = 0) {
     this.rand = rng(seed); this.flat = flat; this.race = race; this.finishX = Infinity; this.lines = []; this.caves = [];
     this.solids = []; this.traps = []; this.forks = []; this.cheeses = []; this.powers = [];
     // Powers have their own dice, so they never change the course itself.
     this.luck = rng(seed ^ 0x5bd1e995); this.nextPower = 42; this.given = 0; this.lastPower = '';
     this.id = 1; this.time = 0;
-    this.land = 0; this.w = 0; this.bag = Array.from({ length: LAND_COUNT - 1 }, (_, i) => i + 1); this.gates = []; this.sinceShape = 0; this.fate = rng(seed ^ 0x2f6e2b1);
+    this.land = 0; this.w = home; this.bag = Array.from({ length: LAND_COUNT }, (_, i) => i).filter((i) => i !== home); this.gates = []; this.sinceShape = 0; this.fate = rng(seed ^ 0x2f6e2b1);
     // The first mountain waits behind the first or the second milestone, the other one two milestones later.
     this.peaks = rng(seed ^ 0x71c3a5e7); this.peakAt = race || flat ? Infinity : this.peaks() < 0.5 ? 0 : 1; this.down = this.peaks() < 0.5; this.shift = 0; this.count = 1;
+    // ask: stop at every swing until choose() says where it goes. picks: answers that are known already. picked: the answers so far.
+    this.ask = false; this.picks = []; this.picked = []; this.pending = null;
     this.sinceMover = 0; this.sinceFork = 0; this.lastKind = '';
     this.plat(-22, 24, 0);
     this.x = 24; this.top = 0;
@@ -109,7 +112,7 @@ export class Level {
     }
   }
 
-  generate(untilX) { while (this.x < untilX) this.segment(); }
+  generate(untilX) { while (this.x < untilX && !this.pending) this.segment(); }
 
   segment() {
     if (this.flat) { this.plat(this.x, this.x + 21, this.top); this.x += 21; return; }
@@ -171,7 +174,7 @@ export class Level {
   // An empty run-up, then the ramp or the swing, and a long empty landing in the next world.
   gate() {
     const n = this.land, k = stretch(this.x), swing = n === 1 || (n > 1 && this.fate() < 0.4), top = this.top;
-    const s = this.plat(this.x + 2.2, this.x + 2.2 + (swing ? 17 : 13) * k, top), g = { id: this.id++, kind: swing ? 'swing' : 'ramp', top, x0: s.x1, x1: s.x1 + RAMP_LEN, land: ++this.count, w: this.w, to: 0 }, peak = n === this.peakAt; g.to = peak ? CLIMB + (this.down ? 1 : 0) : this.nextWorld();
+    const s = this.plat(this.x + 2.2, this.x + 2.2 + (swing ? 17 : 13) * k, top), g = { id: this.id++, kind: swing ? 'swing' : 'ramp', top, x0: s.x1, x1: s.x1 + RAMP_LEN, land: ++this.count, w: this.w, to: 0, k }, peak = n === this.peakAt; g.to = peak ? CLIMB + (this.down ? 1 : 0) : this.nextWorld();
     if (swing) {
       g.hx = s.x1 + 3.2; g.hy = top + 1.6 + R; g.x1 = g.hx; g.py = g.hy + SWING_LEN;
       g.sx = g.hx + SWING_LEN * Math.sin(RELEASE); g.sy = g.py - SWING_LEN * Math.cos(RELEASE); g.vy = 15.7; g.turn = RELEASE;
@@ -181,6 +184,23 @@ export class Level {
       this.row(s.x1 - 5.4, top, 4); for (let i = 0; i < 4; i++) this.cheese(s.x1 + 2 + i * 1.7, rampY(g, s.x1 + 2 + i * 1.7) + 1.3);
     }
     g.ex = g.sx + FLY_VX * FLY_TIME; g.ey = R; this.gates.push(g);
+    if (swing && (this.ask || this.picks.length)) { this.pending = g; if (this.picks.length) this.choose(this.picks.shift()); else g.open = true; } else this.cross(g);
+  }
+
+  // Where the waiting swing goes. The world it would have picked by itself goes back into the bag.
+  choose(to) {
+    const g = this.pending; this.pending = null; this.picked.push(to);
+    if (to !== g.to) {
+      if (g.to < CLIMB) this.bag.push(g.to); else if (to < CLIMB) this.peakAt = this.land + 2;
+      if (to < CLIMB) this.bag = this.bag.filter((w) => w !== to); else this.down = to > CLIMB;
+      g.to = to;
+    }
+    this.cross(g);
+  }
+
+  // The flight through the portal, and what is on the other side.
+  cross(g) {
+    const peak = g.to >= CLIMB, k = g.k;
     for (const u of [0.12, 0.18, 0.24, 0.3, 0.7, 0.76, 0.82, 0.88]) { this.cheese(...flyPoint(g, u)); if (peak && u > 0.5) this.cheeses.at(-1).hill = true; }
     if (peak) { this.mountain(g, k); return; }
     this.land++; this.w = g.to; const e = g.landing = this.plat(g.ex - 7, g.ex + 17 * k, 0);
@@ -190,7 +210,7 @@ export class Level {
   // The portal opens onto a mountain road. Its cave comes out on a long empty boardwalk in the next world.
   mountain(g, k) {
     const r = g.road = new Road(g.ex - 12, 27, speedAt, this.down, this.peaks, () => this.id++, clamp((g.ex - 250) / 1300, 0, 1)); g.landing = r.pad; r.w = r.pad.w = g.to; r.to = this.w = this.nextWorld(); r.land = ++this.count; this.cheeses.push(...r.cheeses);
-    this.peakAt += this.shift ? 3 : 2; this.down = !this.down; this.land++; const e = r.exit = this.plat(r.x1 - 6, r.x1 + 19 * k, 0); this.shift += e.x1 - g.ex;
+    this.peakAt = this.land + (this.shift ? 3 : 2); this.down = !this.down; this.land++; const e = r.exit = this.plat(r.x1 - 6, r.x1 + 19 * k, 0); this.shift += e.x1 - g.ex;
     this.caves.push({ id: this.id++, x: r.x1, w: r.to }); this.x = e.x1; this.top = 0; this.sinceMover = this.sinceFork = 0;
   }
 
@@ -305,7 +325,10 @@ function ride(p, dt, events) {
     const v = lerp(r.v, FLY_VX, (r.c - r.from) / Math.max(0.1, g.x1 - r.from)); r.c = Math.min(g.x1, r.c + v * dt); r.turn = rampTurn(g, r.c);
     at = [r.c - Math.sin(r.turn) * R, rampY(g, r.c) + Math.cos(r.turn) * R]; done = r.c >= g.x1;
   } else if (r.phase === 'swing') {
-    r.turn = swingAngle(r.t); at = [g.hx + Math.sin(r.turn) * SWING_LEN, g.py - Math.cos(r.turn) * SWING_LEN]; done = r.t >= WIND + LOOP;
+    // Until a world is picked the swing just rocks. Then the rocking melts into the wind-up.
+    if (g.open && r.t > SWAY) { r.t = SWAY; r.rock ??= 0; }
+    r.turn = swingAngle(r.t); if (r.rock !== undefined) { r.rock += dt; r.turn = lerp(0.4 * Math.cos(r.rock * 2.1), r.turn, ease((r.t - SWAY) / (WIND - SWAY))); }
+    at = [g.hx + Math.sin(r.turn) * SWING_LEN, g.py - Math.cos(r.turn) * SWING_LEN]; done = r.t >= WIND + LOOP;
   } else {
     const u = Math.min(1, r.t / FLY_TIME); at = flyPoint(g, u); r.turn = g.turn * (1 - ease(u * 1.5)) - Math.PI * 2 * ease((u - 0.12) / 0.76);
     if (u >= 0.5 && !r.through) { r.through = true; events.push({ type: 'world', land: g.land, w: g.to }); }

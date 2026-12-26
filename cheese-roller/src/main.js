@@ -17,6 +17,7 @@ import { Trail } from './trail.js';
 import { Shop, WEDGE } from './shop.js';
 import { Vision, SKY } from './vision.js';
 import { POWERS } from './powers.js';
+import { Picker } from './picker.js';
 import { Book } from './lore.js';
 import { Online } from './online.js';
 import { BRIE, Brie, LEAD, Line, Rival, pickRun } from './race.js';
@@ -83,12 +84,32 @@ const show = (s) => ui.state(today ? `${s} today` : s);
 function loadRecord() { const r = store.get('daily', null); record = r?.day === today.day ? { day: r.day, best: Number(r.best) || 0, won: !!r.won } : { day: today.day, best: 0, won: false }; }
 function openDaily() {
   sound.start(); if (state !== 'title' && state !== 'over') return;
-  newRun(false); today = challenge(); loadRecord(); ui.daily(today, record, timeLeft(), WEDGE); ui.state('title today daily'); sound.play('pick');
+  newRun(false, null, true); today = challenge(); loadRecord(); ui.daily(today, record, timeLeft(), WEDGE); ui.state('title today daily'); sound.play('pick');
 }
 function recordDaily(s) {
   if (s > record.best) record.best = s;
   if (!record.won && s >= today.goal) { record.won = true; bonus = today.bonus; shop.earn(bonus); ui.toast(`Challenge beaten! +${bonus} cheese`); sound.play('best'); hero.impulse(4); }
   store.set('daily', record);
+}
+
+// The world the start screen shows and the next run begins in: a random one, never the same twice in a row.
+let home = pickHome(lastHome(), false), after = -1;
+function lastHome() { try { return Number(localStorage.getItem('cheeseRoller.home') ?? -1); } catch { return -1; } }
+function pickHome(last, painted = true) {
+  const busy = new Set(painted ? jobs.map((j) => j.w) : []), all = LANDS.map((_, i) => i).filter((i) => i !== last && !LANDS[i].look.hill && !busy.has(i));
+  return all.length ? all[Math.floor(Math.random() * all.length)] : -1;
+}
+// The world after this one is picked early, so it can be painted during the run.
+function moveHome() {
+  if (after < 0 || after === home) after = pickHome(home, false);
+  if (jobs.some((j) => j.w === after)) { const n = pickHome(home); if (n >= 0) { home = n; if (after === home) after = pickHome(home, false); return; } }
+  home = after; after = pickHome(home, false);
+}
+// Which world should be painted next: the one that was just picked, the one behind the next portal, or the one the next run begins in.
+function wanted() {
+  const g = level.gates.find((o) => o.ex > player.x);
+  for (const w of [sent?.g.road?.to ?? sent?.g.to, g?.look, g?.road ? g.road.to : g?.to, home, after]) { const i = jobs.findIndex((o) => o.w === w); if (i >= 0) return i; }
+  return 0;
 }
 
 // Which world we are in. Changing it swaps the sky, the hills and the key of the music.
@@ -106,27 +127,47 @@ const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeou
 // The mountain on this course is built early too. A second copy of the course runs ahead to find it.
 let scout = null;
 function nextRoad() {
-  if (race || mountain.on || !scout) return null; if (typeof scout === 'number') { scout = new Level(scout); } if (scout.x < player.x + 700) { scout.generate(scout.x + 250); return 'later'; }
+  if (race || mountain.on || !scout) return null; if (typeof scout === 'number') { scout = new Level(scout, false, 0, level.home); scout.ask = level.ask; scout.picks = [...level.picked]; } if (!scout.pending && scout.x < player.x + 700) { scout.generate(scout.x + 250); return 'later'; }
   const r = scout.gates.find((g) => g.road && g.ex > player.x)?.road; return r && !mountain.ready(r) ? r : null;
 }
 function paintRoad() { renderer.setRenderTarget(composer.renderTarget1); renderer.compileAsync(mountain.root, camera, scene); renderer.setRenderTarget(null); }
 function buildRoad() { const r = nextRoad(); if (!r) return false; if (r !== 'later' && !mountain.work(r)) paintRoad(); return true; }
-function warmUp() { if (buildRoad()) { idle(warmUp); return; } const j = jobs.splice(Math.max(0, jobs.findIndex((o) => o.w === level.gates.at(-1)?.to)), 1)[0]; if (!j) { setTimeout(() => idle(warmUp), 700); return; } try { j.run(); } catch (e) { console.warn(e); } idle(warmUp); }
+function warmUp() { if (buildRoad()) { idle(warmUp); return; } const j = jobs.splice(wanted(), 1)[0]; if (!j) { setTimeout(() => idle(warmUp), 700); return; } try { j.run(); } catch (e) { console.warn(e); } idle(warmUp); }
 
-function newRun(playing, match = null) {
+// daily: show the daily challenge's own start. It and the races always begin on the Boardwalk, the same for everyone.
+function newRun(playing, match = null, daily = false) {
+  if (state !== 'title' && state !== 'shop') moveHome(); dropPick(); const from = match || daily || playing && today ? 0 : home;
   if (race && !match) endRace(); race = match; sheets.close(true);
   if (!playing || state !== 'title') sky.scatter();   // new hills for every run
-  book.close(); pageT = 0; setLand(0); vision.burst = vision.veil = 0; hinted = null;
+  book.close(); pageT = 0; soften(from); vision.burst = 0; hinted = null;
   bonus = 0; if (!playing) today = null; else if (today) { today = challenge(); loadRecord(); ui.text('goal', String(today.goal)); }
-  const seed = race ? race.seed : today ? today.seed : (Math.random() * 2 ** 31) | 0; level = new Level(seed, false, race ? FINISH : 0); scout = race ? null : seed; if (playing && !race) online.startRun(seed, today?.day); player = newPlayer(); player.ground = level.solids[0];
+  const seed = race ? race.seed : today ? today.seed : (Math.random() * 2 ** 31) | 0; level = new Level(seed, false, race ? FINISH : 0, from); level.home = from; level.ask = playing && !race; if (!match) try { localStorage.setItem('cheeseRoller.home', home); } catch { /* private window */ } scout = race ? null : seed; if (playing && !race) online.startRun(seed, today?.day); player = newPlayer(); player.ground = level.solids[0];
   shop.close(); trail.clear(); hero.lookY = -0.72; faster = 1; runTime = 0; charge = 0; buffered = null; holding = false; timeScale = 1; streak = 0; bestAtStart = best;
   world.setLevel(level); world.sync(); hero.reset(); sound.playing = playing;
   state = playing ? 'play' : 'title'; show(state); if (today) ui.toast(`Daily goal: ${today.goal}`); cam.y = 0;
-  if (playing) { cam.x = Math.min(cam.x, 3); hero.impulse(-2); }
+  if (playing) { book.find(`w${from}`); cam.x = Math.min(cam.x, 3); hero.impulse(-2); }
 }
+// On a swing you choose the next world yourself. The mouse rocks until a card is picked and that world is ready.
+let sent = null;
+const picker = new Picker({ move: (w) => { player.ride.gate.look = w; sound.play('pick'); hero.impulse(1); }, choose: goTo });
+function askWorld(g) { swipe = null; holding = false; picker.open(g.w, g.to); }
+function dropPick() { picker.close(); sent = null; }
+function goTo(w) {
+  const g = level.pending; if (!g) return; picker.close(); g.look = w; level.choose(w); if (scout instanceof Level) { if (scout.pending) scout.choose(w); else scout.picks.push(w); }
+  level.generate(player.x + 95); world.sync(); sent = { g, t: 0, painted: 0 }; sound.play('good'); hero.impulse(4); dust.power(player.x, player.y, true);
+}
+// Finishes the picked world, a piece per frame, then lets the swing go. It never waits longer than four seconds.
+function sendOff(real) {
+  const { g } = sent, to = g.road ? g.road.to : g.to; sent.t += real; let busy = false;
+  if (g.road && !mountain.ready(g.road)) { busy = true; if (!mountain.work(g.road)) paintRoad(); }
+  else { const i = jobs.findIndex((j) => j.w === to); if (i >= 0 && !g.road) { busy = true; try { jobs.splice(i, 1)[0].run(); } catch (e) { console.warn(e); } } }
+  if (!busy || sent.t > 4) { g.open = false; sent = null; ui.toast('Hold on tight!'); }
+}
+// Goes straight to another world, with a short flash of its colour so it is not a hard cut.
+function soften(n) { const cut = time > 0 && sky.land !== n; setLand(n); vision.color(LANDS[n].glow); vision.veil = cut ? 0.8 : 0; }
 function openShop() {
   sound.start(); if (state === 'shop' || state === 'play' || state === 'dead') return;
-  setLand(0); const x = player.x; level = new Level(7, true); player = newPlayer(); player.ground = level.solids[0]; holding = false; timeScale = 1;
+  soften(0); const x = player.x; level = new Level(7, true); player = newPlayer(); player.ground = level.solids[0]; holding = false; timeScale = 1;
   world.setLevel(level); world.sync(); hero.reset(); trail.clear(); cam.x -= x; cam.y = 0; cam.ground = 0; if (Math.abs(cam.x) > 8) cam.x = 0; cam.off = cam.x; sound.playing = false;
   state = 'shop'; show('shop'); sound.play('pick'); shop.open();
 }
@@ -196,7 +237,7 @@ const score = () => Math.floor(Math.max(0, player.far, player.x)) + player.chees
 function turn(d) { if (state !== 'play' || !steer(player, d)) return; hero.impulse(1.6); if (sound.ctx) sound.hiss(sound.ctx.currentTime, 0.16, 700, 0.1, 'bandpass', sound.fx, 1900); }
 let swipe = null;
 function press() {
-  if (book.isOpen || sheets.id || race && (race.time || now() < race.t0)) return;
+  if (book.isOpen || sheets.id || picker.isOpen || race && (race.time || now() < race.t0)) return;
   sound.start();
   if (state === 'title' || state === 'shop') { newRun(true); return; }
   if (state === 'dead' || state === 'over') { if (time - endTime > 0.45) { newRun(true); cam.x = player.x + 3; } return; }
@@ -232,7 +273,7 @@ let dayBest = 0, lastWhy = '';
 function showOver() {
   state = 'over'; const s = score(), rank = document.getElementById('rank'), mine = level;
   rank.hidden = !!online.me || s < 100; rank.textContent = 'Make an account to get on the leaderboard'; rank.onclick = () => openAccount('join');
-  online.endRun(Math.floor(Math.max(0, player.far, player.x)), player.cheese).then((r) => { if (!r?.rank || level !== mine || state !== 'over') return; rank.hidden = false; rank.textContent = r.day ? `You\u2019re number ${r.rank} today` : `You\u2019re number ${r.rank} in the world`; rank.onclick = () => openBoard(r.day ? 'today' : 'best'); });
+  online.endRun(Math.floor(Math.max(0, player.far, player.x)), player.cheese, level.picked).then((r) => { if (!r?.rank || level !== mine || state !== 'over') return; rank.hidden = false; rank.textContent = r.day ? `You\u2019re number ${r.rank} today` : `You\u2019re number ${r.rank} in the world`; rank.onclick = () => openBoard(r.day ? 'today' : 'best'); });
   const top = s > bestAtStart && bestAtStart > 0, [title, tip] = WHY[lastWhy]; let detail = top ? 'New best score!' : tip;
   if (today) { ui.text('oday', `Daily challenge, ${today.label}`); detail = bonus ? `You beat today\u2019s goal! +${bonus} bonus cheese.` : !record.won ? `${today.goal - s} more to beat today\u2019s goal.` : s > dayBest ? 'Your best score today!' : `Your best today is ${record.best}.`; }
   ui.over({ title, score: s, detail, earned: player.cheese + bonus }); show('over'); sound.play(top || bonus ? 'best' : 'over');
@@ -249,6 +290,7 @@ addEventListener('keydown', (e) => {
     if (e.code === 'Escape') { book.close(); return; }
     if (e.code === 'ArrowLeft' || e.code === 'ArrowRight' || e.code === 'Space') { e.preventDefault(); if (!e.repeat) book.turn(e.code === 'ArrowLeft' ? -1 : 1); return; }
   }
+  if (picker.isOpen && !e.ctrlKey && !e.metaKey && !e.altKey && (e.repeat ? /^(Space|Enter)$/.test(e.code) : picker.key(e.code))) { e.preventDefault(); return; }
   if (e.code === 'Escape' && race) { newRun(false); return; }
   if (e.code === 'Escape' && (state === 'shop' || (state === 'title' && today))) { newRun(false); return; }
   if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(); }
@@ -259,7 +301,7 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyM') toggleMute();
 });
 addEventListener('keyup', (e) => { if (e.code === 'Space' && !onButton()) { e.preventDefault(); release(); } });
-addEventListener('pointerdown', (e) => { if ((e.target.closest('button, .panel, #daily, #story, .sheetbox') && !e.target.closest('[data-roll]')) || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); swipe = { id: e.pointerId, x: e.clientX }; press(); });
+addEventListener('pointerdown', (e) => { if ((e.target.closest('button, .panel, #pick, #daily, #story, .sheetbox') && !e.target.closest('[data-roll]')) || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); swipe = { id: e.pointerId, x: e.clientX }; press(); });
 // A swipe steers and is never a jump. It ends when the finger or button lets go.
 addEventListener('pointermove', (e) => { if (!swipe || e.pointerId !== swipe.id || !player.road || state !== 'play') return; const d = e.clientX - swipe.x; if (Math.abs(d) < 26) return; swipe.x = e.clientX; holding = false; charge = 0; turn(Math.sign(d)); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { if (swipe?.id === e.pointerId) swipe = null; release(e); });
@@ -326,6 +368,8 @@ function moveCamera(dt) {
   const sx = Math.sin(time * 71) * shake * 0.35, sy = Math.cos(time * 57) * shake * 0.35;
   camera.position.set(cam.x - lerp(-0.7, 0.7, cam.zoom) + sx, cam.y + lerp(2.6, 4.5, cam.zoom) + sy, z);
   look.set(cam.x + sx, cam.y + lerp(lerp(1.72, 2.5, portrait) - cam.shop * portrait * 3.7, lerp(2.15, 1.2, portrait), cam.zoom) + sy, 0); camera.lookAt(look); vision.tilt(camera);
+  // The world cards cover the lower part of the screen, so the swing moves up while they are open.
+  cam.pick = (cam.pick ?? 0) + ((picker.isOpen ? 1 : 0) - (cam.pick ?? 0)) * (1 - Math.exp(-dt * 5)); const cover = cam.pick * picker.cover; if (cover > 0.002) { camera.position.z += cover * 9; camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * cover * 0.56, innerWidth, innerHeight); } else if (camera.view) camera.clearViewOffset();
   if (mountain.on) hillCamera(dt);
   const { near: n, far: f } = camera; sky.u.uBeamZ.value = (f + n) / (f - n) - 2 * f * n / ((f - n) * (z + 1.7));
   if (!mountain.on) { scene.fog.near += z - 18.5; scene.fog.far += z - 18.5; }
@@ -352,12 +396,13 @@ function frame(now) {
 }
 function tick(real) {
   timeScale += (1 - timeScale) * Math.min(1, real * 2.2); time += real;
-  for (const k of Object.keys(player.fx)) if (state === 'play' && (player.fx[k] -= real * timeScale) <= 0) { delete player.fx[k]; sound.play('fade'); }
+  for (const k of Object.keys(player.fx)) if (state === 'play' && !picker.isOpen && !sent && (player.fx[k] -= real * timeScale) <= 0) { delete player.fx[k]; sound.play('fade'); }
   rush += ((player.fx.fast > 0 ? 1.4 : player.fx.slow > 0 ? 0.65 : 1) - rush) * Math.min(1, real * 5);
   const dt = real * timeScale * (state === 'play' ? rush : 1); vision.update(real, mountain.on ? { ...player.fx, triple: 0 } : player.fx); world.hide += ((player.fx.vanish > 0 ? 1 : 0) - world.hide) * Math.min(1, real * 9); ui.powers(player.fx);
   if (holding && state === 'play') charge = Math.min(1, charge + dt / chargeTime(player.x));
 
   if (state === 'play' && pageT > 0 && !(player.ride && !player.ride.through) && (pageT -= real) <= 0) { ui.toast('New story page!'); sound.play('good'); }
+  if (sent) sendOff(real);
   if (state === 'play') {
     const n = race && now() < race.t0 ? 0 : Math.max(1, Math.ceil(dt * 100)), events = [];
     for (let i = 0; i < n && player.alive; i++) {
@@ -370,7 +415,7 @@ function tick(real) {
       if (e.type === 'collect') { dust.z = e.z; dust.collect(e.x, e.y); dust.z = player.z; sound.play('collect', streak); streak++; streakT = 1.1; ui.pop(); }
       if (e.type === 'power') givePower(e.kind, e.x, e.y);
       if (e.type === 'crash') die(e.kind);
-      if (e.type === 'ramp' || e.type === 'grab') { holding = false; charge = 0; buffered = null; sound.play(e.type); hero.impulse(-3); if (e.type === 'grab') { ui.toast('Hold on tight!'); book.find('stars'); } }
+      if (e.type === 'ramp' || e.type === 'grab') { holding = false; charge = 0; buffered = null; sound.play(e.type); hero.impulse(-3); if (e.type === 'grab') { if (player.ride.gate.open) askWorld(player.ride.gate); else ui.toast('Hold on tight!'); book.find('stars'); } }
       if (e.type === 'launch') { sound.play('launch'); hero.impulse(6); shake = 0.35; dust.power(player.x, player.y - 0.4, true); ui.toast('Wheeee!'); }
       if (e.type === 'kick') { holding = false; charge = 0; buffered = null; sound.play('launch'); hero.impulse(6); shake = 0.25; dust.power(player.x, player.y - 0.4, true); ui.toast('Wheeee!'); }
       if (e.type === 'world') { const L = setLand(e.w, e.cave ? null : player.ride?.gate.road); if (e.cave) { trail.clear(); cam.x = player.x + 4; cam.y = cam.ground = 0; cam.wide = 0; vision.color(L.glow); } vision.burst = 0; vision.veil = 1; sound.play('warp'); ui.toast(`World ${e.land + 1}: ${L.name}`); book.find(`w${e.w}`); }
@@ -441,5 +486,5 @@ function nameTag() {
 function moveCameraAfterSky(real) { sky.update(real, time, camera, mountain.on ? { x: player.x, y: player.y, z: player.z, yaw: mountain.road.turn(player.x + 4) } : player.alive ? player : { x: player.x, y: cam.y }, renderer.domElement.height * 1.55); moveCamera(real); }
 
 ui.muted(sound.muted); online.hooks.changed(); newRun(false); woolly(); online.begin(); if (location.hash === '#daily') openDaily(); followLink(); idle(warmUp); cam.x = player.x - (innerWidth > innerHeight ? 2.15 : 0);
-if (location.hash === '#debug') window.cheeseRoller = { get world() { return world; }, mountain, turn, paintRoad,  get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, shop, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, cam, setLand, over: () => { die('trap'); endTime -= 9; showOver(); }, jobs, get time() { return runTime; }, get race() { return race; }, get rival() { return rival; }, online, sheets, raceBrie, backOn, set clock(f) { now = f; }, get today() { return today; }, get record() { return record; }, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
+if (location.hash === '#debug') window.cheeseRoller = { get world() { return world; }, mountain, turn, paintRoad,  get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, shop, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, cam, setLand, over: () => { die('trap'); endTime -= 9; showOver(); }, jobs, get time() { return runTime; }, get race() { return race; }, get rival() { return rival; }, online, sheets, raceBrie, backOn, set clock(f) { now = f; }, picker, goTo, get sent() { return sent; }, get after() { return after; }, get scout() { return scout; }, get home() { return home; }, set home(n) { home = n; newRun(false); }, get today() { return today; }, get record() { return record; }, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
 requestAnimationFrame(frame);

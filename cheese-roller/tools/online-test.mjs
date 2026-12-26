@@ -1,4 +1,5 @@
 // Plays with real accounts, scores and races against a throwaway database.
+import { cheeseUpTo } from '../netlify/lib/fair.mjs';
 import http from 'node:http';
 import WebSocket from 'ws';
 import { challenge } from '../src/daily.js';
@@ -46,6 +47,9 @@ await ann.call('start', {}); ok('impossible distance refused', /add up/.test((aw
 await ann.call('start', {}); await ago(90); ok('impossible cheese refused', /add up/.test((await ann.call('score', { x: 300, cheese: 900, seed: 5 })).error));
 await ann.call('start', {}); await ago(90); r = await ann.call('score', { x: 400, cheese: 30, seed: 5 }); ok('honest score counts', r.best === 700 && r.rank === 1 && r.better); ok('one run, one score', (await ann.call('score', { x: 400, cheese: 31, seed: 5 })).status === 400);
 await ben.call('start', {}); await ago(120); r = await ben.call('score', { x: 600, cheese: 40, seed: 6 }); ok('better score goes first', r.rank === 1 && r.v === 1000);
+// Swings let players choose worlds, and a mountain holds other cheese than a flat world. The server follows the same choices.
+{ const live = new Level(80); live.ask = true; for (let x = 0; live.x < 2400;) { live.generate(x += 40); if (live.pending) live.choose(live.picked.length % 2 ? 16 : 15); } ok('picked worlds have the same cheese on the server', live.picked.length > 0 && live.cheeses.filter((c) => c.x < 2014).length === cheeseUpTo(80, 2000, live.picked) && cheeseUpTo(80, 2000, live.picked) !== cheeseUpTo(80, 2000)); }
+for (const picks of ['nonsense', [99, -1, null, 2.5, {}], [15, 3]]) { await ann.call('start', {}); await ago(90); ok('any list of picks is safe', (await ann.call('score', { x: 200, cheese: 2, seed: 5, picks })).status === 200); }
 const day = challenge(); await ann.call('start', {}); await ago(90); r = await ann.call('score', { x: 350, cheese: 10, seed: day.seed, day: day.day }); ok('daily score counts', r.rank === 1 && r.v === 450); await ann.call('start', {}); await ago(9); ok('old challenges refused', (await ann.call('score', { x: 10, cheese: 0, seed: 1, day: '2026-01-01' })).status === 400);
 r = await ann.call('board?tab=best'); ok('leaderboard order and own row', r.rows.map((o) => o.name).join() === 'Ben_2,Ann' && r.rows[1].me && r.me.rank === 2 && !('id' in r.rows[0])); ok('today board', (await ben.call('board?tab=today')).rows[0].v === 450); ok('guests can look', (await browser().call('board?tab=best')).rows.length === 2);
 

@@ -1,6 +1,6 @@
 // Proves every course can be finished: a robot player looks ahead and searches for jumps.
 // It also checks that the first 20 seconds can be cleared with nothing but quick taps.
-import { Level, newPlayer, step, jump, speedAt, reach, R } from '../src/logic.js';
+import { CLIMB, LAND_COUNT, rng, Level, newPlayer, step, jump, speedAt, reach, R } from '../src/logic.js';
 import { challenge } from '../src/daily.js';
 import { DT, HORIZON, advance, plan } from './robot.mjs';
 
@@ -12,7 +12,8 @@ let failed = 0; const powers = {}; let blocked = 0; const shapes = { up: 0, down
 const gates = { ramp: 0, swing: 0 }, roads = { up: 0, down: 0 }, rows = {};
 const seen = { crate: 0, mover: 0, plat: 0, trap: 0, fork: 0 };
 for (const [name, seed] of courses) {
-  const lvl = new Level(seed);
+  // On every second course the swings go to worlds picked by hand, mountains included.
+  const lvl = new Level(seed); if (courses.findIndex((c) => c[1] === seed) % 2) { const roll = rng(seed ^ 0x51a7); lvl.picks = Array.from({ length: 60 }, () => (roll() < 0.35 ? CLIMB + Math.floor(roll() * 2) : Math.floor(roll() * LAND_COUNT))); }
   let s = { p: newPlayer(), t: 0 }; s.p.ground = lvl.solids[0];
   const counted = new Set(), route = [];
   while (s.p.x < metres) {

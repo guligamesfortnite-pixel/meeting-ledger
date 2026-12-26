@@ -69,14 +69,14 @@ const DO = {
     return p ? json({ rev: p.rev }) : json({ save: me.save, rev: me.rev }, 409);
   },
   async start(_, { me }) { if (!me) return no('Log in first.', 401); await q('UPDATE sessions SET run_at = now(), used_at = now() WHERE token = $1', [me.token]); return json({ ok: true }); },
-  async score({ x, cheese, seed, day }, { me }) {
+  async score({ x, cheese, seed, day, picks }, { me }) {
     if (!me) return no('Log in first.', 401); if (!me.run_at) return no('No run to score.');
     x = num(x, 60000); cheese = num(cheese, 60000); const began = new Date(me.run_at), daily = day ? challenge(began) : null;
     if (daily && daily.day !== day) return no('That challenge is over.'); if (!Number.isInteger(seed)) return no('No course.');
     // One start counts for one score.
     const [run] = await q('UPDATE sessions SET run_at = NULL WHERE token = $1 AND run_at IS NOT NULL RETURNING token', [me.token]); if (!run) return no('No run to score.');
     // The 8 seconds allow for a slow connection when the run began.
-    if (x > farthest(Math.min(7200, (Date.now() - began) / 1000 + 8)) || cheese > cheeseUpTo(daily ? daily.seed : seed, x)) return no('That score doesn\u2019t add up.');
+    if (x > farthest(Math.min(7200, (Date.now() - began) / 1000 + 8)) || cheese > cheeseUpTo(daily ? daily.seed : seed, x, picks)) return no('That score doesn\u2019t add up.');
     const score = x + cheese * 10;
     await q('UPDATE players SET best = $1, best_at = now() WHERE id = $2 AND best < $1', [score, me.id]);
     if (daily) await q('INSERT INTO daily_scores (day, player, score) VALUES ($1::date, $2, $3) ON CONFLICT (day, player) DO UPDATE SET score = excluded.score, at = now() WHERE daily_scores.score < excluded.score', [day, me.id, score]);

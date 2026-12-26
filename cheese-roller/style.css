@@ -204,3 +204,22 @@ body:not(.play) #fx { display: none; }
 @media (max-width: 620px) { .sheetbox { padding-bottom: 70px; } }
 @media (max-width: 620px) and (max-height: 680px) { .sheetbox .card { padding: 14px 16px 18px; gap: 9px; } #aform { gap: 8px; } #ahint { font-size: 14px !important; } .sheetbox .go { font-size: 17px; padding: 9px 16px; } .sheetbox input { padding: 7px 12px; } }
 @media (max-width: 620px) { .sheet #mute { visibility: hidden; } }
+
+/* The world picker, while the mouse hangs on a swing. */
+#pick { justify-content: flex-end; padding: 10px; }
+.picking #pick { opacity: 1; visibility: visible; }
+.panel2 { width: min(1120px, 100%); max-height: 100%; background: var(--cream); color: var(--ink); border-radius: 28px; padding: 14px 18px 18px; box-shadow: 0 7px 0 #d9b27a, 0 22px 44px #1a0e2466; transform: translateY(40px); transition: transform .3s cubic-bezier(.2, 1.3, .4, 1); }
+.picking .panel2 { transform: none; pointer-events: auto; }
+.panel2 header { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; } .panel2 h2 { font-size: 26px; font-weight: 800; }
+#pickany { font-size: 17px; padding: 9px 18px; border-radius: 18px; } #pickany.on { outline: 4px solid #2a78c8; outline-offset: 2px; }
+#pickgrid { display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: 10px; }
+.world { font: inherit; color: inherit; background: #fff; border: 0; border-radius: 16px; padding: 4px 4px 7px; cursor: pointer; display: flex; flex-direction: column; gap: 5px; box-shadow: 0 0 0 2px #ecd3a4, 0 4px 0 2px #d9b27a; transition: transform .14s, box-shadow .14s; }
+.world[hidden] { display: none; } .world svg { width: 100%; aspect-ratio: 8 / 5; border-radius: 12px; display: block; flex: none; }
+.world span { font-size: 14px; font-weight: 800; line-height: 1.1; flex: 1; display: grid; place-items: center; min-height: 2.2em; text-wrap: balance; }
+.world.on { transform: translateY(-4px) scale(1.04); box-shadow: 0 0 0 4px var(--red), 0 0 22px 6px var(--glow); position: relative; z-index: 1; } .world:active { transform: scale(.97); }
+.world:focus-visible { outline: none; }
+@media (hover: none) and (pointer: coarse) { .world.on:not(:active) { transform: none; box-shadow: 0 0 0 2px #ecd3a4, 0 4px 0 2px #d9b27a; } #pickany.on { outline: none; } }
+.picking #toast { visibility: hidden; }
+@media (max-width: 760px) and (max-aspect-ratio: 1) { #pick { padding: 8px; } .panel2 { padding: 10px 10px 14px; border-radius: 24px; } .panel2 h2 { font-size: 21px; } #pickany { font-size: 15px; padding: 8px 14px; } #pickgrid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; } .world { border-radius: 14px; padding: 3px 3px 5px; } .world span { font-size: 12px; } }
+@media (max-height: 480px) { .panel2 { padding: 8px 12px 12px; border-radius: 22px; } .panel2 header { margin-bottom: 6px; } .panel2 h2 { font-size: 19px; } #pickany { font-size: 14px; padding: 6px 14px; } #pickgrid { gap: 7px; } .world svg { aspect-ratio: 2.1; } .world { gap: 2px; padding: 3px 3px 4px; } .world span { font-size: 11.5px; } }
+@media (prefers-reduced-motion: reduce) { .panel2, .world { transition: none; } }

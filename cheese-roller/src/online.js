@@ -54,8 +54,8 @@ export class Online {
 
   startRun(seed, day) { this.run = this.me && !this.testing ? { seed, day, began: this.call('start', {}).then(() => true, () => false) } : null; }
   // Resolves to { rank, better, best } once the score is on the leaderboard, or null.
-  async endRun(x, cheese) {
+  async endRun(x, cheese, picks) {
     const run = this.run; this.run = null; if (!run || !await run.began) return null;
-    try { const r = await this.call('score', { x, cheese, seed: run.seed, day: run.day }); if (this.me) this.me.best = r.best; return { ...r, day: run.day }; } catch { return null; }
+    try { const r = await this.call('score', { x, cheese, seed: run.seed, day: run.day, picks }); if (this.me) this.me.best = r.best; return { ...r, day: run.day }; } catch { return null; }
   }
 }

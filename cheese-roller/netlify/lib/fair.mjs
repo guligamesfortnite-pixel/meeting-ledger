@@ -1,5 +1,5 @@
 // Could this score really have happened? The server knows the course and how long the run lasted.
-import { Level, gateAt, speedAt } from '../../src/logic.js';
+import { CLIMB, Level, gateAt, speedAt } from '../../src/logic.js';
 
 const FAST = 1.4;   // the speed bubble
 // The farthest anyone could be after this many seconds, with a speed bubble the whole way.
@@ -10,5 +10,5 @@ export function farthest(seconds) {
 }
 let quickest = {};
 export function shortestTime(x) { if (quickest[x]) return quickest[x]; let t = 0; while (farthest(t) < x) t += 0.5; return quickest[x] = t; }
-// All the cheese that exists on a course up to x, plus what a magnet can reach.
-export function cheeseUpTo(seed, x) { const lvl = new Level(seed); lvl.generate(x + 90); return lvl.cheeses.filter((c) => c.x < x + 14).length; }
+// All the cheese that exists on a course up to x, plus what a magnet can reach. picks: the worlds chosen on the swings.
+export function cheeseUpTo(seed, x, picks) { const lvl = new Level(seed); if (Array.isArray(picks)) lvl.picks = picks.slice(0, 200).filter((w) => Number.isInteger(w) && w >= 0 && w <= CLIMB + 1); lvl.generate(x + 90); return lvl.cheeses.filter((c) => c.x < x + 14).length; }
