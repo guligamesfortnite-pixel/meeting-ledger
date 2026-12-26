@@ -15,7 +15,7 @@ const KEYS = [
 const COLORS = ['top', 'mid', 'low', 'haze', 'near', 'far', 'sun', 'hs', 'hg', 'cl', 'cs'];
 
 const COMMON = `
-  uniform vec2 uSun, uMoon; uniform float uAspect, uTime, uSunVis, uMoonVis, uStars, uFlash, uPhase, uGold; uniform vec3 uTop, uMid, uLow, uSunCol, uHaze;
+  uniform vec2 uSun, uMoon; uniform float uFx, uCamX, uAspect, uTime, uSunVis, uMoonVis, uStars, uFlash, uPhase, uGold; uniform vec3 uTop, uMid, uLow, uSunCol, uHaze;
   varying vec2 vUv;
   float hash(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
   // repeats every n steps, so the beams close up into a full circle
@@ -38,10 +38,10 @@ export class Sky {
 
     this.u = {
       uSun: { value: new THREE.Vector2(0.4, 0.8) }, uMoon: { value: new THREE.Vector2(0.68, 0.76) }, uAspect: { value: 1.7 }, uTime: { value: 0 }, uSunVis: { value: 1 }, uMoonVis: { value: 0 },
-      uStars: { value: 0 }, uFlash: { value: 0 }, uGold: { value: 0 }, uBeamZ: { value: 1 }, uPhase: { value: ((Date.now() / 86400000 - 10962.76) / 29.530589) % 1 },
+      uStars: { value: 0 }, uFlash: { value: 0 }, uGold: { value: 0 }, uFx: { value: 0 }, uCamX: { value: 0 }, uBeamZ: { value: 1 }, uPhase: { value: ((Date.now() / 86400000 - 10962.76) / 29.530589) % 1 },
       uTop: { value: this.pal.top }, uMid: { value: this.pal.mid }, uLow: { value: this.pal.low }, uSunCol: { value: this.pal.sun }, uHaze: { value: this.pal.haze },
     };
-    this.background(); this.overlay(); this.hills(); this.clouds(); this.mist(); this.rain(); this.fireflies(); this.bolt(); this.streak(); this.flakes(); this.planet();
+    this.background(); this.overlay(); this.hills(); this.clouds(); this.mist(); this.rain(); this.fireflies(); this.bolt(); this.streak(); this.flakes(); this.planet(); this.floor();
 
     this.hemi = new THREE.HemisphereLight(); scene.add(this.hemi);
     this.light = new THREE.DirectionalLight('#fff', 3); this.light.castShadow = true;
@@ -67,6 +67,36 @@ export class Sky {
 
   background() {
     this.screenQuad(`
+      float soft(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(hash(i), hash(i + vec2(1., 0.)), f.x), mix(hash(i + vec2(0., 1.)), hash(i + 1.), f.x), f.y); }
+      float cloudy(vec2 p){ return soft(p) * .55 + soft(p * 2.1 + 7.) * .3 + soft(p * 4.3 + 3.) * .15; }
+      float cogwheel(vec2 p, float r, float n, float turn){ float d = length(p), a = atan(p.y, p.x) + turn, rim = r * (1. + .07 * smoothstep(-.35, .35, cos(a * n))); float body = smoothstep(rim, rim - .006, d) * smoothstep(r * .66, r * .66 + .006, d); float arms = smoothstep(.06, .04, abs(sin(a * 3.)) * d) * step(d, r * .7); float hub = smoothstep(r * .24, r * .24 - .006, d) * smoothstep(r * .1, r * .1 + .006, d); return max(max(body, arms * smoothstep(r * .1, r * .12, d)), hub); }
+      vec3 wonders(vec3 c, vec2 p, float y){
+        float x = p.x + uCamX;
+        if (uFx < 1.5) {
+          // Sunbeams and ripples through deep water.
+          float a = (p.x - uAspect * .55) / (1.75 - y), s = pow(.5 + .5 * sin(a * 21. + uTime * .35 + sin(a * 8. - uTime * .27) * 2.), 3.) + .6 * pow(.5 + .5 * sin(a * 37. - uTime * .5), 4.);
+          c += vec3(.5, 1.05, .9) * s * smoothstep(.15, 1.05, y) * .5; vec2 q = vec2(x * 5., y * 13.); q += vec2(sin(q.y + uTime * .8), cos(q.x * 1.3 + uTime * .7)) * .7;
+          c += vec3(.7, 1.1, 1.) * pow(max(0., 1. - abs(sin(q.x) + sin(q.y))), 4.) * smoothstep(.72, 1.1, y) * .9;
+        } else if (uFx < 2.5) {
+          // The striped sun of Neon Nights, with rings of light rolling out of it.
+          vec2 d = p - vec2(uAspect * .5, .69); float r = length(d), R = .25, cut = smoothstep(.0, .012, abs(fract((d.y - uTime * .012) * 19.) - .5) - clamp((.12 - d.y) * 1.05, 0., .42));
+          vec3 sun = mix(vec3(1.5, .1, .62), vec3(1.6, .9, .16), smoothstep(-.2, .22, d.y)); c = mix(c, sun, smoothstep(R, R - .004, r) * cut); c += vec3(1., .2, .8) * exp(-max(0., r - R) * 7.) * .28 * step(R, r);
+          float w = fract(r * 2.2 - uTime * .22); c += mix(vec3(.2, 1., 1.3), vec3(1.2, .25, 1.), .5 + .5 * sin(uTime + r * 8.)) * smoothstep(.985, 1., w) * step(R, r) * exp(-r * 2.) * .8;
+        } else if (uFx < 3.5) {
+          // A huge desert sun with turning rays, and heat that wobbles.
+          vec2 d = p - vec2(uAspect * .6, .69 + .004 * sin(p.x * 60. + uTime * 4.)); float r = length(d), a = atan(d.y, d.x); c = mix(c, vec3(1.12, .74, .3), smoothstep(.2, .193, r)); c += vec3(1.1, .5, .22) * (exp(-r * 4.5) * .3 + .2 * pow(.5 + .5 * sin(a * 14. + uTime * .25), 5.) * exp(-r * 1.6));
+          c += vec3(1., .55, .5) * smoothstep(.56, .8, cloudy(vec2(x * 1.4 - uTime * .02, y * 9.))) * smoothstep(.5, .75, y) * .35;
+        } else if (uFx < 4.5) {
+          // Smoke lit from below by the fire.
+          float n = cloudy(vec2(x * 2.4 + uTime * .05, y * 3.2 - uTime * .09) + cloudy(vec2(x * 1.7, y * 2. + uTime * .06)) * 1.4); c = mix(c, vec3(.06, .02, .05), smoothstep(.42, .75, n) * smoothstep(.5, .95, y) * .85);
+          c += vec3(1.7, .42, .08) * pow(n, 3.) * smoothstep(1., .35, y) * (1.1 + .35 * sin(uTime * 1.7) + .2 * sin(uTime * 4.3));
+        } else {
+          // Enormous clockwork, faint behind the clouds.
+          float g = cogwheel(p - vec2(uAspect * .74, .82), .36, 26., uTime * .07) + cogwheel(p - vec2(uAspect * .74 - .5, 1.02), .19, 14., -uTime * .13 + .1) + cogwheel(p - vec2(uAspect * .16, .74), .24, 18., -uTime * .1);
+          c = mix(c, c * 1.22 + vec3(.2, .13, .05), min(1., g) * .75 * smoothstep(.35, .6, y));
+        }
+        return c;
+      }
       float star(vec2 p, float scale, float keep){
         vec2 g = p * scale, id = floor(g), f = fract(g) - .5; float h = hash(id);
         if (h < keep) return 0.;
@@ -88,6 +118,7 @@ export class Sky {
           c += vec3(.86, .92, 1.15) * s * uStars * smoothstep(.3, .55, y);
           c += vec3(.16, .17, .34) * band * uStars * .4 * smoothstep(.3, .7, y);
         }
+        if (uFx > .5) c = wonders(c, p, y);
         if (uMoonVis > .01) {
           vec2 m = (vUv - uMoon) * vec2(uAspect, 1.); float q = length(m), R = .06;
           c += vec3(.55, .68, 1.) * uMoonVis * (exp(-q * 8.) * .26 + exp(-q * 2.4) * .1);
@@ -125,6 +156,25 @@ export class Sky {
     });
   }
 
+  // What lies far below some worlds: a sea bed, lava, a grid of light or endless sand.
+  floor() {
+    this.floorU = { kind: { value: 0 }, t: this.u.uTime, cam: { value: 0 }, haze: { value: this.pal.haze }, near: { value: this.pal.near } };
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(260, 84).rotateX(-Math.PI / 2).translate(0, 0, -30), new THREE.ShaderMaterial({ transparent: true, uniforms: this.floorU, extensions: { derivatives: true },
+      vertexShader: 'uniform float cam; varying vec2 v; varying float d; void main(){ vec4 p = modelMatrix * vec4(position, 1.); v = p.xz; vec4 m = viewMatrix * p; d = -m.z; gl_Position = projectionMatrix * m; }',
+      fragmentShader: `uniform float kind, t; uniform vec3 haze, near; varying vec2 v; varying float d;
+        float h(vec2 p){ p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
+        float n(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(h(i), h(i + vec2(1., 0.)), f.x), mix(h(i + vec2(0., 1.)), h(i + 1.), f.x), f.y); }
+        float f2(vec2 p){ return n(p) * .6 + n(p * 2.3 + 5.) * .28 + n(p * 5.1 + 9.) * .12; }
+        vec2 cell(vec2 p){ vec2 g = floor(p), f = fract(p); float a = 9., b = 9.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 o = vec2(float(x), float(y)); vec2 q = vec2(h(g + o), h(g + o + 17.3)); q = .5 + .42 * sin(t * .35 + 6.283 * q); float e = length(o + q - f); if (e < a) { b = a; a = e; } else if (e < b) b = e; } return vec2(a, b - a); }
+        void main(){ vec3 c; vec2 p = v;
+          if (kind < 1.5) { float r = f2(p * .22); c = mix(vec3(.1, .42, .5), vec3(.62, .66, .46), smoothstep(.2, .75, r + sin(p.y * 1.7 + n(p * .4) * 5.) * .07)); vec2 k = cell(p * .42 + vec2(t * .12, 0.)); c += vec3(.55, 1., .85) * pow(1. - min(1., k.y * 1.6), 5.) * .38; }
+          else if (kind < 2.5) { vec2 q = p * .2 + vec2(t * .07, 0.) + f2(p * .3 + t * .05) * .9; vec2 k = cell(q); float crust = smoothstep(.0, .2, k.y), hot = f2(p * .35 - t * .16); c = mix(vec3(1.7, .5, .05), vec3(.1, .025, .045) + vec3(.6, .1, .015) * hot * hot * 1.4, crust); c += vec3(.6, .13, .02) * smoothstep(.62, .8, hot) * (1. + .4 * sin(t * 2.)); }
+          else if (kind < 3.5) { vec2 q = p / 3.2; q.y -= t * .55; vec2 w = fwidth(q) * 1.4, g = smoothstep(w + .035, vec2(.02), abs(fract(q) - .5) * -1. + .5); float line = max(g.x, g.y), pulse = pow(.5 + .5 * sin(p.x * .11 - t * 2.4), 12.) ; c = vec3(.035, .012, .12) + mix(vec3(.62, .09, .62), vec3(.12, .8, 1.15), pulse) * line * (.75 + pulse * .8) * smoothstep(8., 26., d + 6.); float b = step(.83, h(floor(q + .5))) * (.5 + .5 * sin(t * 3. + h(floor(q + .5) + 3.) * 30.)); c += vec3(.12, .04, .3) * b; }
+          else { float r = p.y * 1.5 + p.x * .25 + f2(p * .16) * 7.; float s = sin(r), big = f2(p * .07 + 3.); c = mix(vec3(.5, .2, .19), vec3(.86, .5, .27), .5 + .35 * s + (big - .5) * .9); c += vec3(1.2, .9, .45) * step(.988, h(floor(p * 7.))) * pow(.5 + .5 * sin(t * 2.5 + h(floor(p * 7.) + 2.) * 40.), 6.); }
+          float a = smoothstep(82., 46., d); c = mix(haze, c, .3 + .7 * a); gl_FragColor = vec4(c, a); }` }));
+    this.ground.renderOrder = -55; this.ground.visible = false; this.ground.frustumCulled = false; this.scene.add(this.ground);
+  }
+
   // Hill pictures for the other worlds are painted ahead of time, one per call. False when all are done.
   prepare(land) {
     const style = LANDS[land].hills, maps = this.hillMaps[land] ??= []; if (land === 0 && !maps.length) this.layers.forEach((l) => maps.push(l.u.map.value));
@@ -135,18 +185,21 @@ export class Sky {
   setLand(land) {
     if (land === this.land) return; this.scatter(); this.prepare(0); while (this.prepare(land));
     this.land = land; this.look = LANDS[land].look; this.layers.forEach((l, i) => { l.u.map.value = this.hillMaps[land][i]; l.u.glow.value.set(...(LANDS[land].hillGlow ?? [2.4, 1.35, 0.45])); });
-    const f = this.look.flakes; this.snow.visible = !!f; if (f) { this.snow.geometry.setDrawRange(0, f[0]); this.snowU.mixed.value = f[1] ? 0 : 1; }
+    const f = this.look.flakes; this.snow.visible = !!f; if (f) { this.snow.geometry.setDrawRange(0, f[0]); this.snowU.mixed.value = f[1] ? 0 : 1; this.snowU.mode.value = { bubbles: 1, embers: 2, sand: 3 }[f[2]] ?? 0; this.snowU.light.value = f[2] ? C(f[1]) : this.pal.cl; }
+    this.u.uFx.value = this.look.fx ?? 0; this.ground.visible = !!this.look.floor; this.floorU.kind.value = this.look.floor ?? 0;
     this.globe.visible = !!this.look.planet; Object.assign(this.s, this.getTarget()); this.wet *= this.look.force?.rain === 0 ? 0 : 1; this.envT = 0;
   }
   // Snow in the mountains, and slow sugar sprinkles in Candy Land.
   flakes() {
     const N = 260, g = new THREE.BufferGeometry(), s = new Float32Array(N * 3); for (let i = 0; i < s.length; i++) s[i] = Math.random();
-    g.setAttribute('position', new THREE.BufferAttribute(s, 3)); this.snowU = { t: this.u.uTime, cam: { value: new THREE.Vector3() }, px: { value: 1 }, light: { value: this.pal.cl }, mixed: { value: 0 }, map: { value: tex.dot() } };
+    g.setAttribute('position', new THREE.BufferAttribute(s, 3)); this.snowU = { t: this.u.uTime, cam: { value: new THREE.Vector3() }, px: { value: 1 }, light: { value: this.pal.cl }, mixed: { value: 0 }, mode: { value: 0 }, map: { value: tex.dot() } };
     this.snow = new THREE.Points(g, new THREE.ShaderMaterial({ uniforms: this.snowU, transparent: true, depthWrite: false,
-      vertexShader: `uniform float t, px, mixed; uniform vec3 cam, light; varying vec4 c; void main(){ vec3 s = position; float k = s.x * 40. + s.y * 17., fall = mix(1.7, .8, mixed) * (.6 + s.z);
-        vec3 p = vec3(s.x * 40. + sin(t * .9 + k) * .8 - t * mix(1.6, .3, mixed), s.y * 22. - t * fall, s.z * 13. - 9.); p.x = mod(p.x - cam.x, 40.) - 20. + cam.x; p.y = mod(p.y - cam.y, 22.) - 12. + cam.y;
-        c = vec4(mix(light * 1.1, .55 + .45 * cos(6.283 * (s.y * 5. + vec3(0., .33, .67))), mixed), .9); vec4 mv = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = px * (.12 + .16 * s.y) / -mv.z; }`,
-      fragmentShader: 'uniform sampler2D map; varying vec4 c; void main(){ gl_FragColor = vec4(c.rgb, c.a * smoothstep(.1, .7, texture2D(map, gl_PointCoord).a)); }' }));
+      vertexShader: `uniform float t, px, mixed, mode; uniform vec3 cam, light; varying vec4 c; void main(){ vec3 s = position; float k = s.x * 40. + s.y * 17., fall = mix(1.7, .8, mixed) * (.6 + s.z);
+        vec3 p = vec3(s.x * 40. + sin(t * .9 + k) * .8 - t * mix(1.6, .3, mixed), s.y * 22. - t * fall, s.z * 13. - 9.);
+        if (mode > .5) p = mode < 1.5 ? vec3(s.x * 40. + sin(t * 1.6 + k) * .4, s.y * 22. + t * (.8 + s.z * 1.6), p.z) : mode < 2.5 ? vec3(s.x * 40. + sin(t * 1.3 + k) * 1.4 + t * .5, s.y * 22. + t * (1.2 + s.z * 2.6), p.z) : vec3(s.x * 40. - t * (4. + s.z * 5.), s.y * 22. + sin(t * 1.1 + k) * 1.2, p.z);
+        p.x = mod(p.x - cam.x, 40.) - 20. + cam.x; p.y = mod(p.y - cam.y, 22.) - 12. + cam.y;
+        c = vec4(mix(light * 1.1, .55 + .45 * cos(6.283 * (s.y * 5. + vec3(0., .33, .67))), mixed), .9); vec4 mv = viewMatrix * vec4(p, 1.); gl_Position = projectionMatrix * mv; gl_PointSize = px * (.12 + .16 * s.y) * (mode > .5 && mode < 1.5 ? 1.5 : mode > 1.5 ? .8 : 1.) / -mv.z; if (mode > 1.5 && mode < 2.5) c.rgb *= 1.4 + 1.4 * sin(t * 6. + k); }`,
+      fragmentShader: 'uniform sampler2D map; uniform float mode; varying vec4 c; void main(){ float a = smoothstep(.1, .7, texture2D(map, gl_PointCoord).a); if (mode > .5 && mode < 1.5) { vec2 q = gl_PointCoord * 2. - 1.; float r = length(q); a = smoothstep(.95, .82, r) * (.16 + .7 * smoothstep(.55, .85, r)) + smoothstep(.24, .12, length(q + vec2(.32, .36))) * .9; } gl_FragColor = vec4(c.rgb, c.a * a); }' }));
     this.snow.visible = false; this.snow.frustumCulled = false; this.snow.renderOrder = 55; this.scene.add(this.snow);
   }
   planet() {
@@ -257,7 +310,8 @@ export class Sky {
     const p = this.pal, u = this.u, clear = 1 - clamp(s.overcast * 1.35, 0, 1), night = this.night = 1 - smooth(s.alt, -9, 1);
     this.drift += dt * (0.6 + s.wind * 0.07);
 
-    u.uTime.value = t; u.uAspect.value = cam.aspect;
+    u.uTime.value = t; u.uAspect.value = cam.aspect; u.uCamX.value = cam.position.x * 0.006;
+    if (this.ground.visible) this.ground.position.set(cam.position.x, -7.6 + (cam.position.y - 3.4) * 0.5, 0);
     u.uSun.value.set(lerp(0.13, 0.87, s.day), 0.38 + 0.48 * clamp((s.alt + 6) / 46, 0, 1) ** 0.33);
     u.uMoon.value.set(cam.aspect < 1 ? 0.7 : 0.62, 0.77);
     u.uSunVis.value = clear * smooth(s.alt, -7, 1) * (1 - s.fog); u.uGold.value = 1 - smooth(s.alt, 6, 20);

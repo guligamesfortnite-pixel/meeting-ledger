@@ -45,7 +45,7 @@ function rng(seed) {
 const stretch = (x) => Math.max(1, speedAt(x) / 7.4);
 
 // Milestones. At each one a ramp or a swing throws the mouse through a portal into the next world.
-export const LAND_COUNT = 5;
+export const LAND_COUNT = 10;
 export const gateAt = (i) => [250, 550, 900, 1300][i] ?? 1300 + 450 * (i - 3);
 export const RAMP_LEN = 9, RAMP_UP = 5, SWING_LEN = 6.2;
 const FLY_TIME = 2.7, FLY_VX = 14, RELEASE = 0.84;   // seconds, metres per second, and the angle the swing lets go at
@@ -72,7 +72,7 @@ export class Level {
     // Powers have their own dice, so they never change the course itself.
     this.luck = rng(seed ^ 0x5bd1e995); this.nextPower = 42; this.given = 0; this.lastPower = '';
     this.id = 1; this.time = 0;
-    this.land = 0; this.w = 0; this.bag = [1, 2, 3, 4]; this.gates = []; this.sinceShape = 0; this.fate = rng(seed ^ 0x2f6e2b1);
+    this.land = 0; this.w = 0; this.bag = Array.from({ length: LAND_COUNT - 1 }, (_, i) => i + 1); this.gates = []; this.sinceShape = 0; this.fate = rng(seed ^ 0x2f6e2b1);
     this.sinceMover = 0; this.sinceFork = 0; this.lastKind = '';
     this.plat(-22, 24, 0);
     this.x = 24; this.top = 0;

@@ -1,7 +1,8 @@
-// The five worlds: their names, colours and light, and the scenery that dresses each boardwalk.
+// The ten worlds: their names, colours and light, and the scenery that dresses each boardwalk.
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
-import { taper } from './shapes.js';
+import { ball, box, build, cone, isle, join, place, rock, shard, stripes, tube } from './parts.js';
+import { REALMS, WILD, dressRealm, realmMaterials } from './realms.js';
 import * as tex from './textures.js';
 
 const DEPTH = 3.3, rand = (a, b) => a + Math.random() * (b - a), pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -20,29 +21,8 @@ export const LANDS = [
   { name: 'Cheese Moon', glow: '#ffe27a', key: 7, hills: 'moon', look: {
     fixed: true, force: { alt: -11, rain: 0, storm: 0, fog: 0, overcast: 0, cloud: 0, wind: 2 }, moon: 0, stars: 1.25, planet: true, sea: 0.8, sunI: 2.7, hI: 0.95,
     tint: { top: ['#02030d'], mid: ['#0b0f2e'], low: ['#292a5e'], haze: ['#23244f'], near: ['#7a72ad'], far: ['#4f4a8a'], sun: ['#fff1d2'], hs: ['#b9c6ff'], hg: ['#ffcb66'], cl: ['#a99a86'], cs: ['#4d4668'] } } },
+  ...REALMS,
 ];
-
-// Joins coloured parts into one shape, so a whole snowman costs no more to draw than a ball.
-const m4 = new THREE.Matrix4(), n3 = new THREE.Matrix3(), q = new THREE.Quaternion(), e = new THREE.Euler(), a3 = new THREE.Vector3(), b3 = new THREE.Vector3();
-const place = (p, s, r) => m4.compose(a3.set(...p), q.setFromEuler(e.set(...(r ?? [0, 0, 0]))), typeof s === 'number' ? b3.setScalar(s) : b3.set(...(s ?? [1, 1, 1])));
-function join(parts) {
-  const pos = [], nor = [], col = [], idx = [], c = new THREE.Color();
-  for (const [geo, color, p, s, r] of parts) {
-    place(p ?? [0, 0, 0], s, r); n3.getNormalMatrix(m4); c.set(color); const P = geo.attributes.position, N = geo.attributes.normal, o = pos.length / 3;
-    for (let i = 0; i < P.count; i++) { a3.fromBufferAttribute(P, i).applyMatrix4(m4); pos.push(a3.x, a3.y, a3.z); a3.fromBufferAttribute(N, i).applyMatrix3(n3).normalize(); nor.push(a3.x, a3.y, a3.z); col.push(c.r, c.g, c.b); }
-    if (geo.index) for (const i of geo.index.array) idx.push(o + i); else for (let i = 0; i < P.count; i++) idx.push(o + i);
-  }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); g.setIndex(idx); g.userData.keep = true; return g;
-}
-
-const faceted = (g) => { const f = g.index ? g.toNonIndexed() : g; f.computeVertexNormals(); return f; };
-const ball = new THREE.SphereGeometry(1, 24, 16), cone = new THREE.ConeGeometry(1, 1, 24), tube = new THREE.CylinderGeometry(1, 1, 1, 20); for (const g of [ball, cone, tube]) g.userData.keep = true;
-const box = new RoundedBoxGeometry(1, 1, 1, 3, 0.08);
-const crystal = faceted(new THREE.CylinderGeometry(0.55, 0.8, 1, 6).translate(0, 0.5, 0)), tip = faceted(new THREE.ConeGeometry(0.55, 0.55, 6).translate(0, 1.275, 0)), rock = faceted(new THREE.IcosahedronGeometry(1, 1));
-
-const shard = (color, p, s, r) => [[crystal, color, p, s, r], [tip, color, p, s, r]];
-const stripes = (points, r, a, b, n = 14) => { const curve = new THREE.CatmullRomCurve3(points.map((p) => new THREE.Vector3(...p))); return Array.from({ length: n }, (_, i) => { const at = [i, i + 0.5, i + 1].map((k) => curve.getPointAt(Math.min(1, k / n)).toArray()); return [taper(at, () => r, 4, 14), i % 2 ? a : b]; }); };
-const isle = (topC, under, w = 1.9) => [[ball, topC, [0, -0.3, 0], [w, 0.5, w * 0.8]], [cone, under, [0, -1.6, 0], [w * 0.88, 2.5, w * 0.68], [Math.PI, 0, 0]], [cone, under, [w * 0.4, -1.1, 0.1], [w * 0.4, 1.8, w * 0.36], [Math.PI, 0, 0]]];
 
 // Floating islands behind the boardwalk. Each is [solid shape, glowing shape].
 const ISLES = {
@@ -97,12 +77,13 @@ export class Lands {
       { plank: stone, beam: new S({ color: '#4b3c7e', roughness: 0.8 }), stilt: stilt('#57478f', null), post: new S({ color: '#5b4a94', roughness: 0.7 }), flags: ['#3fd9ff', '#ff5fd2', '#a678ff', '#5bffc2'].map(bulb), bulbs: true, lamp: bulb('#7fe6ff'), rope: new S({ color: '#8f80c4', roughness: 0.9 }), body: new P({ color: '#6a4bc0', roughness: 0.25, clearcoat: 0.8 }) },
       { plank: slab, beam: new S({ color: '#e0a332', roughness: 0.75 }), stilt: null, post: new S({ color: '#dcdcf0', roughness: 0.3, metalness: 0.6 }), flags: ['#ffe27a', '#8fd0ff', '#ffe27a', '#ff9ec4'].map(bulb), bulbs: true, lamp: bulb('#fff0b0'), rope: new S({ color: '#b9bde0', roughness: 0.6 }), body: slab },
     ];
+    realmMaterials(this, m, stilt, bulb, wood);
     this.of[3].stilt.map = null;
     this.woods = [this.of[1].plank, this.of[1].beam, this.of[1].post, this.of[2].plank]; this.isles = {};
   }
   // Built a little at a time while nobody is waiting, then reused.
   scenery(w) {
-    return this.isles[w] ??= ISLES[w] ? ISLES[w]().map(([solid, glow]) => ({ solid: join(solid), glow: glow && join(glow) })) : [];
+    return this.isles[w] ??= WILD[w] ? WILD[w]() : ISLES[w] ? ISLES[w]().map(([toy, shine]) => ({ toy, shine })) : [];
   }
 
   many(g, geo, mat, list, cast = false) {
@@ -129,12 +110,12 @@ export class Lands {
       this.many(g, ball, this.beamOf(4), this.along(len, 1.05, (x, i) => [[x, -0.62, (i % 2 - 0.5) * 1.3], [rand(0.75, 1), rand(0.38, 0.62), 0.95]]));
       this.many(g, ball, this.crater, spots.map(([x, r]) => [[x, 0.004, rand(-0.9, 1)], [r * 1.5, 0.012, r * 1.1]]));
     }
+    if (w > 4) dressRealm(this, g, len, w);
     if (w && !moving) for (let x = rand(1, 5); x < len; x += rand(7, 12)) this.isle(g, x, w);
   }
   beamOf(w) { return this.of[w].beam; }
   isle(g, x, w) {
-    const { solid, glow } = pick(this.scenery(w)), o = new THREE.Group(), far = rand(0, 1), hang = w === 3 && Math.random() < 0.4;
-    o.add(new THREE.Mesh(solid, this.toy)); if (glow) o.add(new THREE.Mesh(glow, this.shine));
+    const movers = [], o = build(pick(this.scenery(w)), this, movers), far = rand(0, 1), hang = w === 3 && Math.random() < 0.4; if (movers.length) { o.userData.movers = movers; o.userData.since = rand(0, 60); }
     o.position.set(x, hang ? rand(8.5, 10) : rand(-1.6, 0.6) + far * 1.6, -4.6 - far * 5); o.scale.setScalar(rand(0.85, 1.15) * (1 + far * 0.25)); if (hang) o.rotation.z = Math.PI; o.rotation.y = rand(-0.4, 0.4);
     o.userData.bob = o.position.y; g.add(o);
   }

@@ -27,6 +27,11 @@ It has not stopped since. The wheel under Pip's feet is a piece of the old moon,
 - **Candy Land.** Sugar grew wild here when the moonlight ran out. It is beautiful, and nobody has eaten a vegetable in a hundred years.
 - **Crystal Cave.** The last moonlight hid underground and turned to stone. If you listen, the crystals hum the song the moon used to sing.
 - **The Cheese Moon.** The Great Wheel itself, silent and still. A rocket stands on it. Somebody got here before Pip.
+- **The Sunken City.** The moon used to pull the sea in and push it out. When it stopped, the sea came in one last time and never went home. A golden trident still stands on the sea floor, and nobody dares to touch it.
+- **Dragonfire Peak.** The dragon sleeps when the moon sets, and it has not set for a hundred years. She is not angry, only very tired. The rune sword was left there by someone who climbed up to fight her, took one look, and sang her a lullaby instead.
+- **Clockwork City.** The mice built the greatest clock of all, just to know when the moon would roll by. It still waits for midnight. The star machine shows where every world used to be.
+- **Neon Nights.** When the moonlight ran out, the mice here made their own and never switched it off. The glowing face above the city is a mouse none of them has met. It looks a lot like Pip.
+- **The Golden Sands.** Someone with pointed ears and green eyes was worshipped here once. The floating pyramid opens every few seconds, as if it were checking who is there.
 
 ## The Cat
 

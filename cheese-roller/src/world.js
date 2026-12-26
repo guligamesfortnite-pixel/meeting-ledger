@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import * as tex from './textures.js';
 import { FORK_LEN, SWING_LEN, RAMP_LEN, RAMP_UP, R, clamp, rampY, flyPoint } from './logic.js';
 import { Lands, LANDS } from './lands.js';
+import { Wonders } from './wonders.js';
 import { wedgeGeometry } from './character.js';
 
 const DEPTH = 3.3;
@@ -68,7 +69,7 @@ export class World {
       ball: new THREE.SphereGeometry(1, 20, 14), box: new RoundedBoxGeometry(1, 1, 1, 3, 0.06), flag: new THREE.BufferGeometry(),
     };
     this.g.flag.setAttribute('position', new THREE.Float32BufferAttribute([-0.15, 0, 0, 0.15, 0, 0, 0, -0.32, 0], 3)); this.g.flag.computeVertexNormals();
-    this.shared = new Set(Object.values(this.g)); this.badges = {}; this.hide = 0; this.ride = null; this.lands = mats.lands;
+    this.shared = new Set(Object.values(this.g)); this.badges = {}; this.hide = 0; this.ride = null; this.lands = mats.lands; this.wonders = new Wonders(scene, mats.lands);
   }
 
   setLevel(level) { for (const [id, v] of this.views) this.drop(id, v); this.level = level; }
@@ -249,6 +250,7 @@ export class World {
         if (u.swinging) { u.star.rotation.z = Math.sin(t * 1.2) * 0.12; if (r?.phase === 'swing') { v.free = 0; u.swinging.rotation.z = r.turn; } else { v.free = (v.free ?? 9) + dt; u.swinging.rotation.z = Math.sin(t * 1.6) * 0.05 + 0.84 * Math.exp(-v.free * 0.9) * Math.cos(v.free * 2.3); } }
         continue;
       }
+      if (d.w > 4 && d.type !== 'crate' && d.x1 > this.wonders.x - 26 && d.x0 < this.wonders.x + 30) for (const c of [o, ...o.children]) if (c.userData.movers && (c === o || Math.abs(d.x0 + c.position.x - this.wonders.x) < 26)) for (const [q, f] of c.userData.movers) f(q, t + (c.userData.since ?? 0));
       if (d.type === 'plat' && d.w) for (const c of o.children) if (c.userData.bob !== undefined) c.position.y = c.userData.bob + Math.sin(t * 0.8 + c.position.x + d.x0) * 0.16;
       if (d.type === 'mover') { o.position.x = d.x0; o.position.y = d.top; }
       else if (o.userData.swing) o.userData.swing.rotation.z = d.angle;

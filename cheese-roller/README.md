@@ -19,7 +19,9 @@ The game opens in your browser (or go to http://localhost:5173).
 
 ## Worlds
 
-Milestones wait at 250, 550, 900 and 1300 metres, then every 450. Each one throws you through a portal into another world. You start on The Boardwalk; Snowy Peaks, Candy Land, Crystal Cave and Cheese Moon follow in a random order.
+Milestones wait at 250, 550, 900 and 1300 metres, then every 450. Each one throws you through a portal into another world. You start on The Boardwalk; nine others follow in a random order: Snowy Peaks, Candy Land, Crystal Cave, Cheese Moon, The Sunken City, Dragonfire Peak, Clockwork City, Neon Nights and The Golden Sands.
+
+The last five are the busiest. Each has its own sky and floor, small moving islands, creatures or machines, and one giant artifact: a trident, a rune sword, a star machine, a mouse made of light and a pyramid that comes apart. Colours, boardwalks and islands are in `src/realms.js`, the big things in `src/wonders.js`.
 
 The ground is random too: gaps, heights, traps, stairs and stepping stones are new every run, and so are the hills. Only the daily challenge gives everyone the same course and the same order of worlds.
 
@@ -30,7 +32,7 @@ Names, colours and scenery are in `src/lands.js`; the ramps, swings and flights 
 
 ## Story
 
-The **Story** button opens a book of twelve pages. Three are open from the start; the rest turn up the first time you reach a world, catch a swing, touch a bubble, get a sweater, or meet a trap or fork. Find them all to open the last one. The words and pictures are in `src/lore.js`; the full story is in `LORE.md`.
+The **Story** button opens a book of seventeen pages. Three are open from the start; the rest turn up the first time you reach a world, catch a swing, touch a bubble, get a sweater, or meet a trap or fork. Find them all to open the last one. The words and pictures are in `src/lore.js`; the full story is in `LORE.md`.
 
 ## Powers
 

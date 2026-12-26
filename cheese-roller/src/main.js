@@ -5,6 +5,7 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
 import { Level, newPlayer, step, jump, canJump, comeBack, clamp, lerp, R, FINISH, FORK_LEN, START_SPEED, chargeTime, speedAt, forkPoint, flyPoint } from './logic.js';
+import { build } from './parts.js';
 import { World, makeMaterials } from './world.js';
 import { Character } from './character.js';
 import { Particles } from './particles.js';
@@ -90,11 +91,17 @@ function recordDaily(s) {
 
 // Which world we are in. Changing it swaps the sky, the hills and the key of the music.
 let hinted = null;
-function setLand(n) { const L = LANDS[n]; sky.setLand(n); sound.key = L.key; return L; }
+function setLand(n) { const L = LANDS[n]; sky.setLand(n); world.wonders.setLand(n); sound.key = L.key; return L; }
 // The other worlds are painted while the start screen waits, so nothing stutters later.
-const jobs = LANDS.slice(1).flatMap((_, i) => [0, 1, 2].map(() => () => sky.prepare(i + 1)).concat(() => { const g = new THREE.Group(); world.lands.scenery(i + 1); g.add(world.platform({ type: 'plat', x0: 0, x1: 9, top: 0, w: i + 1 }), world.gate({ kind: i % 2 ? 'swing' : 'ramp', land: i + 2, w: i + 1, to: (i + 2) % LANDS.length, top: 0, x0: 0, x1: 9, hx: 0, hy: 0, py: 0, sx: 0, sy: 0, ex: 1, ey: 0, vy: 1 })); return renderer.compileAsync?.(g, camera, scene); }));
+// Everything a world needs is made while nobody is waiting for it, the next world on the course first.
+const jobs = LANDS.slice(1).flatMap((_, i) => {
+  const w = i + 1, g = new THREE.Group(), ready = (o) => { renderer.setRenderTarget(composer.renderTarget1); const p = renderer.compileAsync(o, camera, scene); renderer.setRenderTarget(null); return p; };
+  return [() => sky.prepare(w), () => sky.prepare(w), () => sky.prepare(w), ...world.lands.scenery(w).map((rig) => () => g.add(build(rig, world.lands))), () => world.wonders.prepare(w),
+    () => { g.add(world.platform({ type: 'plat', x0: 0, x1: 9, top: 0, w }), world.gate({ kind: i % 2 ? 'swing' : 'ramp', land: i + 2, w, to: (w + 1) % LANDS.length, top: 0, x0: 0, x1: 9, hx: 0, hy: 0, py: 0, sx: 0, sy: 0, ex: 1, ey: 0, vy: 1 })); return ready(g); },
+    () => { const s = world.wonders.sets[w]; if (s) { ready(s.root); ready(sky.ground); } }].map((run) => ({ w, run }));
+});
 const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 120);
-function warmUp() { const j = jobs.shift(); if (!j) return; try { j(); } catch (e) { console.warn(e); } idle(warmUp); }
+function warmUp() { const j = jobs.splice(Math.max(0, jobs.findIndex((o) => o.w === level.gates.at(-1)?.to)), 1)[0]; if (!j) return; try { j.run(); } catch (e) { console.warn(e); } idle(warmUp); }
 
 function newRun(playing, match = null) {
   if (race && !match) endRace(); race = match; sheets.close(true);
@@ -371,7 +378,7 @@ function tick(real) {
   const held = race && now() < race.t0; hero.update(dt, time, { speed: held ? 0 : player.vx, vy: player.vy, grounded: grounded || state === 'title', charge: holding ? charge : 0, idle: state === 'title' || held, dead: !player.alive && lastDeath !== 'fall' });
 
   if (race) runRace(real); moveCameraAfterSky(real); if (race) nameTag();
-  world.update(dt, runTime + (state === 'over' || state === 'dead' ? time - endTime : 0), sky.s.wind);
+  world.wonders.update(time, camera); world.update(dt, runTime + (state === 'over' || state === 'dead' ? time - endTime : 0), sky.s.wind);
   mats.setWeather(sky.wet, sky.night); mats.puff.color.copy(sky.pal.cl).lerp(new THREE.Color(1, 1, 1), 0.35);
   if (sky.s.rain > 0.05) for (splashT += dt * sky.s.rain * 75; splashT > 1; splashT--) { const s = level.solids[Math.floor(Math.random() * level.solids.length)], x = lerp(s.x0, s.x1, Math.random()); if (Math.abs(x - cam.x) < 18 && s.type !== 'crate') dust.splash(x, s.top); }
   shade.copy(sky.pal.hs).multiplyScalar(0.55 * sky.pal.hI).add(sunny.copy(sky.pal.sun).multiplyScalar(0.18 * sky.pal.sunI)); for (const c of ['r', 'g', 'b']) shade[c] = Math.min(1, shade[c]);
@@ -403,5 +410,5 @@ function nameTag() {
 function moveCameraAfterSky(real) { sky.update(real, time, camera, player.alive ? player : { x: player.x, y: cam.y }, renderer.domElement.height * 1.55); moveCamera(real); }
 
 ui.muted(sound.muted); online.hooks.changed(); newRun(false); woolly(); online.begin(); if (location.hash === '#daily') openDaily(); followLink(); idle(warmUp); cam.x = player.x - (innerWidth > innerHeight ? 2.15 : 0);
-if (location.hash === '#debug') window.cheeseRoller = { get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, shop, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, cam, setLand, over: () => { die('trap'); endTime -= 9; showOver(); }, jobs, get time() { return runTime; }, get race() { return race; }, get rival() { return rival; }, online, sheets, raceBrie, backOn, set clock(f) { now = f; }, get today() { return today; }, get record() { return record; }, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
+if (location.hash === '#debug') window.cheeseRoller = { get world() { return world; }, get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, shop, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, cam, setLand, over: () => { die('trap'); endTime -= 9; showOver(); }, jobs, get time() { return runTime; }, get race() { return race; }, get rival() { return rival; }, online, sheets, raceBrie, backOn, set clock(f) { now = f; }, get today() { return today; }, get record() { return record; }, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
 requestAnimationFrame(frame);
