@@ -75,6 +75,11 @@ const MATS = {
   hide: () => lit(skin('pebble', 0.75, { roughness: 0.6, clearcoat: 0.25, clearcoatRoughness: 0.5 }), 0.05),
   sleek: () => lit(skin('pebble', 0.07, { map: null, roughness: 0.3, clearcoat: 0.7, clearcoatRoughness: 0.25 }), 0.1),
   fur: () => lit(skin('fur', 1, { roughness: 0.9, sheen: 0.8, sheenRoughness: 0.4, sheenColor: new THREE.Color('#ffffff') }), 0.07),
+  // Soft bare skin, wet skin, and smooth shell.
+  suede: () => lit(new P({ vertexColors: true, roughness: 0.62, sheen: 0.5, sheenRoughness: 0.5, sheenColor: new THREE.Color('#ffffff') }), 0.06),
+  slime: () => lit(skin('pebble', 0.5, { roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.18 }), 0.08),
+  shell: () => lit(new P({ vertexColors: true, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.1 }), 0.1),
+  plumage: () => lit(skin('down', 0.5, { roughness: 0.42, clearcoat: 0.35, iridescence: 0.5, iridescenceIOR: 1.5 }), 0.05),
   horn: () => new P({ vertexColors: true, roughness: 0.35, clearcoat: 0.6 }),
   gloss: () => new P({ vertexColors: true, roughness: 0.06, clearcoat: 1 }),
   jewel: () => lit(new P({ vertexColors: true, roughness: 0.16, metalness: 0.45, clearcoat: 1, iridescence: 0.4, iridescenceIOR: 1.7, envMapIntensity: 1.6 }), 0.22),
@@ -85,10 +90,30 @@ const MATS = {
   feather: () => lit(new S({ vertexColors: true, map: sheetOf('feather'), alphaTest: 0.45, roughness: 0.65, side: THREE.DoubleSide }), 0.13),
   // Living glass: clear in the middle, bright at the rim, swaying more the further it hangs down.
   glass: (L) => new THREE.ShaderMaterial({ uniforms: { t: L.clock }, transparent: true, depthWrite: false, vertexColors: true, side: THREE.DoubleSide,
-    vertexShader: 'uniform float t; varying vec3 n, e, c; varying float y; void main(){ c = color; vec3 q = position; float d = max(0., -q.y); vec4 w = modelMatrix * vec4(0., 0., 0., 1.); q.x += sin(t * 1.6 - d * 1.5 + w.x + position.z * 2.) * d * .11; q.z += cos(t * 1.25 - d * 1.2 + position.x * 2.) * d * .09; y = position.y; vec4 p = modelViewMatrix * vec4(q, 1.); n = normalize(normalMatrix * normal); e = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
-    fragmentShader: 'uniform float t; varying vec3 n, e, c; varying float y; void main(){ float f = pow(1. - abs(dot(normalize(n), e)), 1.5), b = .5 + .5 * sin(y * 5. + t * 2.6); gl_FragColor = vec4(c * (.5 + f * 1.25 + b * .16), .3 + .62 * f); }' }),
+    vertexShader: '#include <common>\n#include <skinning_pars_vertex>\n uniform float t; varying vec3 n, e, c; varying float y; void main(){ c = color; vec3 q = position;\n#ifdef USE_INSTANCING\n q = (instanceMatrix * vec4(q, 1.)).xyz;\n#endif\n float d = max(0., -q.y); vec4 w = modelMatrix * vec4(0., 0., 0., 1.); q.x += sin(t * 1.6 - d * 1.5 + w.x + position.z * 2.) * d * .11; q.z += cos(t * 1.25 - d * 1.2 + position.x * 2.) * d * .09; y = position.y; vec3 transformed = q;\n#include <skinbase_vertex>\n#include <skinning_vertex>\n vec4 p = modelViewMatrix * vec4(transformed, 1.); n = normalize(normalMatrix * normal); e = normalize(-p.xyz); gl_Position = projectionMatrix * p; }',
+    fragmentShader: 'uniform float t; varying vec3 n, e, c; varying float y; void main(){ float f = pow(clamp(1. - abs(dot(normalize(n), normalize(e))), 0., 1.), 1.5), b = .5 + .5 * sin(y * 5. + t * 2.6); gl_FragColor = vec4(c * (.5 + f * 1.25 + b * .16), .3 + .62 * f); }' }),
 };
-export const matOf = (L, k) => (L.pelts ??= {})[k] ??= MATS[k]?.(L) ?? L[k];
+// Real fur: the skin is drawn many times, each time a little further out, and only the hairs are kept. pelt20 has 20 hairs to a unit; curl20 is wool.
+const HAIR = `float hr(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }`;
+const pelt = (L, dense, curl) => {
+  const m = new S({ vertexColors: true, roughness: 0.85 }); m.onBeforeCompile = (s) => {
+    s.uniforms.uT = L.clock; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n attribute vec2 shell; uniform float uT; varying float vS, vL; varying vec3 vB;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>\n vS = shell.x; vL = shell.y; vB = position; float sl = shell.x * shell.y; vec3 bend = vec3(sin(uT * 1.9 + position.y * 1.7 + position.x), 0., cos(uT * 1.6 + position.x * 1.9)) * .13; transformed += normal * sl * ${curl ? '1.' : '.82'} + (vec3(0., ${curl ? '-.1' : '-.62'}, 0.) + bend) * sl * shell.x;`);
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\n varying float vS, vL; varying vec3 vB; ${HAIR}`)
+      .replace('#include <color_fragment>', `#include <color_fragment>\n vec3 hp = vB * ${dense.toFixed(1)}, id; float w = length(fwidth(hp)), far = smoothstep(.45, 1.5, w); ${curl ? 'hp += vec3(sin(vB.y * 23. + vB.x * 9.), cos(vB.x * 21. + vB.z * 11.), sin(vB.z * 22. + vB.y * 8.)) * (.5 + vS * .9);' : 'hp += sin(hp.yzx * .73 + sin(hp.zxy * .41)) * .75;'} id = floor(hp); vec3 q = fract(hp) - .5; float h = .45 + .55 * hr(id), r = length(q - (vec3(hr(id + 3.), hr(id + 5.), hr(id + 7.)) - .5) * .3);
+ float side = abs(dot(normalize(vNormal), normalize(vViewPosition))); h = mix(h, .85, far) * mix(.4, 1., smoothstep(.05, .55, side)); float furry = smoothstep(.02, .09, vL * ${(dense / 14).toFixed(2)}); if (vS > .01 && (furry < .3 || vS > h || r > mix(.68 * (1. - vS / h * .75), 2., far))) discard; diffuseColor.rgb *= mix(1., mix(${curl ? '.62' : '.42'}, 1.12, sqrt(vS)) * (vS > .01 ? .9 + .2 * hr(id + 11.) : 1.), furry);`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance += diffuseColor.rgb * .09;'); };
+  m.customProgramCacheKey = () => 'pelt' + dense + curl; return m;
+};
+const CLOUD = `float hc(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); } float cl(vec3 p){ vec3 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); return mix(mix(mix(hc(i), hc(i + vec3(1,0,0)), f.x), mix(hc(i + vec3(0,1,0)), hc(i + vec3(1,1,0)), f.x), f.y), mix(mix(hc(i + vec3(0,0,1)), hc(i + vec3(1,0,1)), f.x), mix(hc(i + vec3(0,1,1)), hc(i + vec3(1,1,1)), f.x), f.y), f.z); } float smoke(vec3 p){ return cl(p) * .55 + cl(p * 2.1 + 5.) * .3 + cl(p * 4.3 + 9.) * .15; }`;
+// Fire and sunlight. kind: 'flame' is a cone along +x of length 1, 'sun' a boiling ball, 'halo' the soft light around it.
+export const burning = (kind) => new THREE.ShaderMaterial({ uniforms: { t: { value: 0 } }, transparent: true, depthWrite: false, premultipliedAlpha: true,
+  vertexShader: `uniform float t; varying vec3 n, e, q; varying float u; ${CLOUD} void main(){ q = position; u = position.x; vec3 p = position; ${kind === 'flame' ? 'p.yz += (vec2(cl(vec3(u * 5. - t * 7., 1., t)), cl(vec3(u * 5. - t * 7., 7., t))) - .5) * u * .22; p.yz *= 1. + (cl(vec3(position.yz * 9., u * 6. - t * 9.)) - .5) * .7 * u; p.y += u * u * .1;' : ''} vec4 w = modelViewMatrix * vec4(p, 1.); n = normalMatrix * normal; e = -w.xyz; gl_Position = projectionMatrix * w; }`,
+  fragmentShader: `uniform float t; varying vec3 n, e, q; varying float u; ${CLOUD} void main(){ float f = abs(dot(normalize(n), normalize(e))); ${kind === 'flame'
+    ? 'float on = clamp(sin((t - u * .55) * .85) * 4. - 1.7, 0., 1.), s = smoke(vec3(u * 7. - t * 8., q.yz * 13.)), k = smoothstep(.08, .75, f) * smoothstep(1., .45, u + (s - .5) * .9) * smoothstep(.12 + u * .3, .5 + u * .22, s + (1. - u) * .3) * on; vec3 c = mix(vec3(.75, .08, .01), vec3(1., .42, .04), smoothstep(.05, .5, k)); c = mix(c, vec3(1., .82, .3), smoothstep(.4, .85, k * (1.15 - u * .5))); c = mix(c, vec3(1., .97, .82), smoothstep(.75, 1., k * (1.25 - u))); gl_FragColor = vec4(c * k, k * .75);'
+    : kind === 'sun' ? 'float s = smoke(q * 3.2 + vec3(0., t * .35, t * .2)), s2 = smoke(q * 7. - vec3(t * .4, 0., t * .3)); vec3 c = mix(vec3(1., .45, .05), vec3(1., .86, .32), smoothstep(.3, .65, s)); c = mix(c, vec3(1., .98, .82), smoothstep(.5, .72, s2) * .8 + pow(f, 3.) * .25); gl_FragColor = vec4(c * (.75 + .35 * f), 1.);'
+    : 'float s = cl(q * 4. + t * .6), k = pow(f, 2.6) * (.75 + .35 * s); gl_FragColor = vec4(vec3(1., .62, .16) * k * .85, k * .25);'} }` });
+export const matOf = (L, k) => (L.pelts ??= {})[k] ??= (/^(pelt|curl)\d/.test(k) ? pelt(L, +k.slice(4), k[0] === 'c') : MATS[k]?.(L)) ?? L[k];
 
 // ---- Shapes.
 export const ball = new THREE.SphereGeometry(1, 20, 14), bead = new THREE.SphereGeometry(1, 9, 7), spike = new THREE.ConeGeometry(1, 1, 7, 3).translate(0, 0.5, 0);
@@ -119,7 +144,7 @@ const plume = (bend = 0.12, roll = 0.1) => made[`f${bend},${roll}`] ??= grid(7, 
 // ---- A beast is bones and painted parts. It is put together once and then copied.
 const m4 = new THREE.Matrix4(), qt = new THREE.Quaternion(), eu = new THREE.Euler(), n3 = new THREE.Matrix3(), v3 = new THREE.Vector3(), s3 = new THREE.Vector3(), c3 = new THREE.Color();
 export class Beast {
-  constructor() { this.bones = []; this.at = {}; this.parts = {}; }
+  constructor() { this.bones = []; this.at = {}; this.parts = {}; this.long = 0.2; this.shells = 12; }
   bone(name, parent, p) { this.at[name] = this.bones.length; this.bones.push({ name, parent: parent ? this.at[parent] : -1, p }); return this; }
   // Weights along a line of bones, so that skin bends softly between them. key: what decides the place (default: the nearest point of the line).
   chain(names, key) {
@@ -133,18 +158,23 @@ export class Beast {
   }
   // paint: a colour, or (colour, { f, a, x, y, z }) => for bodies made with loft. on: a bone, or weights from chain().
   put(mat, geo, paint, on, p = [0, 0, 0], s = 1, r = [0, 0, 0]) {
-    const o = this.parts[mat] ??= { pos: [], nor: [], uv: [], col: [], si: [], sw: [], ix: [] }, G = geo.attributes, base = o.pos.length / 3, { n, m, pts } = geo.userData, w = typeof on === 'string' ? [[this.at[on], 1]] : null;
+    const o = this.parts[mat] ??= { pos: [], nor: [], uv: [], col: [], si: [], sw: [], ix: [], ln: [] }, G = geo.attributes, base = o.pos.length / 3, { n, m, pts } = geo.userData, w = typeof on === 'string' ? [[this.at[on], 1]] : null;
     m4.compose(v3.set(...p), qt.setFromEuler(eu.set(r[0], r[1], r[2], r[3] ?? 'XYZ')), typeof s === 'number' ? s3.setScalar(s) : s3.set(...s)); const M = m4.clone(), flip = M.determinant() < 0; n3.getNormalMatrix(M); const N3 = n3.clone();
     for (let i = 0; i < G.position.count; i++) {
       const row = pts ? floor(i / (m + 1)) : 0; v3.fromBufferAttribute(G.position, i); const lx = v3.x, ly = v3.y, lz = v3.z; v3.applyMatrix4(M); const x = v3.x, y = v3.y, z = v3.z; o.pos.push(x, y, z);
-      if (typeof paint === 'function') paint(c3, { f: pts ? row / n : 0, a: pts ? (i % (m + 1)) / m * PI * 2 : 0, x, y, z, lx, ly, lz, u: G.uv?.getX(i) ?? 0, v: G.uv?.getY(i) ?? 0 }); else c3.copy(ink(paint)); o.col.push(c3.r, c3.g, c3.b);
+      let far = 1; if (typeof paint === 'function') far = paint(c3, { f: pts ? row / n : 0, a: pts ? (i % (m + 1)) / m * PI * 2 : 0, x, y, z, lx, ly, lz, u: G.uv?.getX(i) ?? 0, v: G.uv?.getY(i) ?? 0 }); else c3.copy(ink(paint)); o.ln.push(this.long * (typeof far === 'number' ? far : 1)); o.col.push(c3.r, c3.g, c3.b);
       const ws = w ?? on(pts ? v3.set(...pts[row]).applyMatrix4(M).toArray() : [x, y, z]); o.si.push(ws[0][0], ws[1]?.[0] ?? 0, 0, 0); o.sw.push(ws[0][1], ws[1]?.[1] ?? 0, 0, 0);
       v3.fromBufferAttribute(G.normal, i).applyMatrix3(N3).normalize(); o.nor.push(v3.x, v3.y, v3.z); o.uv.push(G.uv?.getX(i) ?? 0, G.uv?.getY(i) ?? 0);
     }
     const I = geo.index.array; for (let i = 0; i < I.length; i += 3) o.ix.push(base + I[i], base + I[i + (flip ? 2 : 1)], base + I[i + (flip ? 1 : 2)]); return this;
   }
   done(bones = true) {
-    this.geos ??= Object.fromEntries(Object.entries(this.parts).map(([k, o]) => { const g = new THREE.BufferGeometry(), F = THREE.Float32BufferAttribute; g.setAttribute('position', new F(o.pos, 3)); g.setAttribute('normal', new F(o.nor, 3)); g.setAttribute('uv', new F(o.uv, 2)); g.setAttribute('color', new F(o.col, 3)); if (bones) { g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(o.si, 4)); g.setAttribute('skinWeight', new F(o.sw, 4)); } g.setIndex(o.ix); g.userData.keep = true; return [k, g]; })); this.parts = null; return this;
+    this.geos ??= Object.fromEntries(Object.entries(this.parts).map(([k, o]) => { const hairy = /^(pelt|curl)\d/.test(k); if (hairy) this.coat(o); const g = new THREE.BufferGeometry(), F = THREE.Float32BufferAttribute; g.setAttribute('position', new F(o.pos, 3)); g.setAttribute('normal', new F(o.nor, 3)); g.setAttribute('uv', new F(o.uv, 2)); g.setAttribute('color', new F(o.col, 3)); if (bones) { g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(o.si, 4)); g.setAttribute('skinWeight', new F(o.sw, 4)); } g.setIndex(o.ix); if (hairy) g.setAttribute('shell', new F(o.sh, 2)); g.userData.keep = true; return [k, g]; })); this.parts = null; return this;
+  }
+  // Copies a skin once for every layer of its fur.
+  coat(o) {
+    const n = o.pos.length / 3, ix = o.ix.slice(), K = this.shells, base = Object.fromEntries(['pos', 'nor', 'uv', 'col', 'si', 'sw'].map((k) => [k, o[k].slice()])); o.sh = o.ln.flatMap((l) => [0, l]);
+    for (let q = 1; q <= K; q++) { for (const k in base) for (const v of base[k]) o[k].push(v); for (const l of o.ln) o.sh.push(q / K, l); for (const i of ix) o.ix.push(i + n * q); }
   }
   spawn(L) {
     this.geos ?? this.done(); const obj = new THREE.Group(), b = {}, list = this.bones.map((d) => { const o = new THREE.Bone(), q = d.parent < 0 ? [0, 0, 0] : this.bones[d.parent].p; o.position.set(d.p[0] - q[0], d.p[1] - q[1], d.p[2] - q[2]); o.userData.home = o.position.clone(); return b[d.name] = o; });
@@ -153,7 +183,7 @@ export class Beast {
   }
 }
 // An animal that is assembled the first time it is needed. live(b, L, obj) gives the function that moves it.
-export const animal = (assemble, live) => { let kit; const make = (L) => { make.warm(); const { obj, b } = kit.spawn(L); return { obj, tick: live(b, L, obj) }; }; make.warm = () => { kit ??= assemble().done(); }; return make; };
+export const animal = (assemble, live) => { let kit; const make = (L) => { make.warm(); const { obj, b } = kit.spawn(L); const lids = Object.keys(b).filter((k) => k.startsWith('lid')).map((k) => b[k]), off = Math.random(), run = live(b, L, obj); return { obj, tick: (t, ...more) => { run(t, ...more); const u = (t * 0.21 + off) % 1, k = u > 0.96 ? sin((u - 0.96) / 0.04 * PI) : 0; for (const o of lids) o.scale.set(k ? 1 : 0.001, k || 0.001, k ? 1 : 0.001); } }; }; make.warm = () => { kit ??= assemble().done(); }; return make; };
 export const wave = (b, names, f) => names.forEach((n, i) => f(b[n].rotation, i));
 export const row = (name, n) => Array.from({ length: n }, (_, i) => name + i);
 export const both = [-1, 1];
@@ -182,12 +212,15 @@ export function wing(b, J, s, on, { lens = [2.6, 1.7], count = [10, 13], wide = 
 }
 // Loose feathers, for tails and crests.
 export const quill = (b, on, p, l, w, r, col, bend = 0.12) => b.put('feather', plume(bend, 0.12), col, on, p, [l, 1, w], r);
+// An eyelid that closes when the animal blinks: p is the middle of the eye.
+export function lidOn(b, on, p, r, col, mat = 'suede') { const n = `lid${b.bones.length}`; b.bone(n, on, [p[0], p[1] + (r[1] ?? r), p[2]]); b.put(mat, ball, col, n, p, r); }
 // Tufts of fur or down all over a shape. spots: [point, direction, length, width].
 export function tufts(b, mat, spots, paint, on) { for (const [p, d, l, w] of spots) { v3.set(...d).normalize(); qt.setFromUnitVectors(s3.set(0, 1, 0), v3); const e = new THREE.Euler().setFromQuaternion(qt); b.put(mat, tuft, paint, on, p, [w, l, w], [e.x, e.y, e.z]); } }
 const tuft = new THREE.ConeGeometry(1, 1, 5, 2).translate(0, 0.42, 0); { const p = tuft.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i) + 0.08; p.setX(i, p.getX(i) + y * y * 0.35); } tuft.computeVertexNormals(); }
 // Eyes: a shining ball, a coloured ring, a pupil and a spark of light, looking to the side s.
-export function eye(b, on, p, r, s, { white = '#fff8ea', iris = '#ffb52e', slit = false, glow = false, lid, out = 0.55, fwd = 0.25 } = {}) {
+export function eye(b, on, p, r, s, { white = '#fff8ea', iris = '#ffb52e', slit = false, glow = false, lid, out = 0.55, fwd = 0.25, brow = true } = {}) {
   const d = new THREE.Vector3(fwd, 0.12, s).normalize(), q = (k, x = 0, y = 0) => [p[0] + d.x * r * k + x * r, p[1] + d.y * r * k + y * r, p[2] + d.z * r * k], ry = Math.atan2(d.x, d.z), t = [0, ry, 0];
   b.put('gloss', ball, white, on, p, r); b.put(glow ? 'neon' : 'gloss', ball, iris, on, q(out), [r * 0.72, r * 0.72, r * 0.52], t); b.put('gloss', ball, '#0e0a10', on, q(out + 0.24), slit ? [r * 0.16, r * 0.58, r * 0.34] : [r * 0.42, r * 0.44, r * 0.34], t); b.put('neon', bead, '#ffffff', on, q(out + 0.52, 0.2, 0.24), r * 0.12);
-  if (lid) b.put('horn', loft([[-1.25, 0.35, 0, 0.02], [-0.6, 0.86, 0, 0.3], [0.2, 0.92, 0, 0.32], [0.95, 0.5, 0, 0.22], [1.4, 0.1, 0, 0.02]].map(([x, y, z, k]) => [p[0] + x * r, p[1] + y * r, p[2] + s * r * 0.62, k * r, k * r * 1.5]), { n: 12, m: 8 }), lid, on);
+  if (lid) { const n = `lid${b.bones.length}`; b.bone(n, on, [p[0], p[1] + r * 1.22, p[2]]); b.put('suede', ball, lid, n, q(0.1), r * 1.22); }
+  if (lid && brow) b.put('horn', loft([[-1.25, 0.35, 0, 0.02], [-0.6, 0.86, 0, 0.3], [0.2, 0.92, 0, 0.32], [0.95, 0.5, 0, 0.22], [1.4, 0.1, 0, 0.02]].map(([x, y, z, k]) => [p[0] + x * r, p[1] + y * r, p[2] + s * r * 0.62, k * r, k * r * 1.5]), { n: 12, m: 8 }), lid, on);
 }

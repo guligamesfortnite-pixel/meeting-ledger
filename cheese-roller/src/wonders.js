@@ -29,7 +29,7 @@ const CAST = {
     return [
       { rig: trident, every: 96, off: 46, y: 0.2, z: -27, size: 1.12, yaw: -0.15 },
       { make: whale, fly: (o, t, c) => { const u = (t * 2.1 + 20) % 110 - 55; o.position.set(c.x + u, c.y + 3.6 + sin(t * 0.4) * 1.3, -36); o.rotation.set(0, 0.25, cos(t * 0.4) * 0.1); }, size: 1.7 },
-      ...[['#ff8fe0', '#ffd0f4', -14, 4.2, -17, 1.05, 0], ['#8fa8ff', '#d6e0ff', 6, 6.4, -23, 1.5, 2], ['#5ff0d0', '#d0fff2', 19, 2.4, -14, 0.8, 4]].map(([c, d, x, y, z, s, k]) => ({ make: jelly(c, d), every: 52, off: x + 26, y, z, size: s, tick: (o, t) => { const p = sin(t * 2.1 + k); o.scale.set(s * (1 + p * 0.09), s * (1 - p * 0.13), s * (1 + p * 0.09)); o.position.y += sin(t * 2.1 + k - 1) * 0.35 + sin(t * 0.3 + k) * 1.6; } })),
+      ...[['#ff8fe0', '#ffd0f4', -14, 4.2, -17, 1.05, 0], ['#8fa8ff', '#d6e0ff', 6, 6.4, -23, 1.5, 2], ['#5ff0d0', '#d0fff2', 19, 2.4, -14, 0.8, 4]].map(([c, d, x, y, z, s, k]) => ({ make: jelly(c, d), every: 52, off: x + 26, y, z, size: s, tick: (o, t) => { o.position.y += sin(t * 0.3 + k) * 1.6; } })),
       { make: school, fly: (o, t, c) => { o.position.set(c.x, c.y - 0.4, -13); } },
     ];
   },
