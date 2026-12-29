@@ -123,14 +123,14 @@ body:not(.today) .if-day, .today .if-free { display: none !important; }
 .over .sub { opacity: 0; }
 
 /* Active powers */
-#fx { position: fixed; left: 24px; top: 118px; z-index: 1; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
+#fx { position: fixed; left: 24px; top: 134px; z-index: 1; display: flex; flex-direction: column; gap: 8px; pointer-events: none; }
 .fx { display: flex; align-items: center; gap: 8px; animation: fxin .3s cubic-bezier(.2, 1.6, .4, 1); }
 .fx b { font-size: 18px; font-weight: 800; color: #fff8ec; paint-order: stroke fill; -webkit-text-stroke: 5px #5a2f16; }
 .dial { width: 52px; height: 52px; border-radius: 50%; padding: 5px; background: conic-gradient(var(--c) var(--left, 360deg), #2a1630aa 0); box-shadow: 0 3px 8px #1a0e2455; } .good .dial { --c: #ffd24a; } .bad .dial { --c: #c98bff; }
 .dial svg { display: block; width: 42px; height: 42px; border-radius: 50%; padding: 6px; } .good svg { background: #2ba694; } .bad svg { background: #6a2aa8; }
 @keyframes fxin { from { opacity: 0; transform: scale(.4); } }
 body:not(.play) #fx { display: none; }
-@media (max-width: 620px) { #fx { left: 14px; top: 100px; } .fx b { font-size: 15px; } .dial { width: 44px; height: 44px; } .dial svg { width: 34px; height: 34px; padding: 5px; } }
+@media (max-width: 620px) { #fx { left: 14px; top: 112px; } .fx b { font-size: 15px; } .dial { width: 44px; height: 44px; } .dial svg { width: 34px; height: 34px; padding: 5px; } }
 
 /* Storybook */
 #story { justify-content: center; padding: 12px; }
@@ -243,3 +243,12 @@ body.den #view { cursor: crosshair; }
 @media (max-width: 760px) and (max-aspect-ratio: 1) { #den { top: 104px; } #hearts svg { width: 34px; height: 31px; } .den #toast { top: 27%; } #dentip { bottom: 84px; font-size: 15px; padding: 9px 16px; white-space: normal; width: max-content; max-width: 92vw; box-sizing: border-box; text-align: center; border-radius: 20px; } }
 @media (max-height: 480px) { #den { top: 10px; gap: 5px; } #hearts svg { width: 30px; height: 27px; } #king { font-size: 15px; } #king div { height: 13px; margin-top: 2px; } #king { width: 32vw; } #dentip { bottom: 8px; font-size: 13px; padding: 7px 12px; } }
 .over #den { display: none; }
+
+/* The cheese fever meter under the score. */
+#heat { position: relative; width: 168px; height: 13px; margin-top: 9px; padding: 3px; box-sizing: border-box; border-radius: 99px; background: #4b2c1acc; box-shadow: 0 0 0 2px var(--cream); opacity: 0; transition: opacity .3s; }
+.play #heat.some { opacity: 1; } .den #heat.some { opacity: 0; }
+#heat i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(90deg, #ffe48a, #ff9a3c); transform-origin: 0 50%; transform: scaleX(0); }
+#heat.hot i { background: linear-gradient(90deg, #ff4d5e, #ff9a3c, #ffe14a, #5fe07a, #4fb8ff, #b07bff, #ff4d5e) 0 0 / 200% 100%; animation: rainbow .8s linear infinite; }
+@keyframes rainbow { to { background-position: -200% 0; } }
+@media (max-width: 620px) { #heat { width: 132px; height: 11px; margin-top: 6px; } }
+@media (prefers-reduced-motion: reduce) { #heat.hot i { animation: none; } }

@@ -45,6 +45,7 @@ export function plan(n) {
 // All the cheese one visit can give. The server counts with it too.
 export const denCheese = (n) => plan(n).reduce((s, w) => s + Object.entries(w).reduce((q, [k, c]) => q + CATS[k].prize * c, 0), 0);
 
+const HOP = 9.4, FALL = 25;   // about three quarters of a second in the air
 export class Den {
   constructor(n, cheese, rand) {
     this.n = n; this.hard = clamp(n / 8, 0, 1); this.shot = SHOTS[cheese] ?? SHOTS.swiss; this.rand = rand; this.waves = plan(n);
@@ -57,6 +58,9 @@ export class Den {
 
   // One shot now, at aim if there is one: { cat } or { d, side }. Without an aim the nearest cat is the target.
   fire(aim) { this.aim = aim ?? null; this.want = 0.22; }
+
+  // Hop over yarn and claws.
+  leap(p) { if (p.up > 0 || this.stage === 'won' || !p.alive) return false; p.upv = HOP; p.up = 0.01; return true; }
 
   next(events) {
     this.wave++; this.t = 0; const w = this.waves[this.wave]; if (!w) return; let at = 0.3, last = 0; const queue = [];
@@ -74,6 +78,7 @@ export class Den {
   step(p, dt, events) {
     const say = (what, more) => events.push({ type: 'den', what, ...more }); this.t += dt; this.safe = Math.max(0, this.safe - dt); p.vx = 0; p.vy = 0;
     p.side += clamp((p.lane * LANE - p.side) * 12, -13, 13) * dt; p.z = p.side;
+    if (p.up > 0) { p.upv -= FALL * dt; p.up += p.upv * dt; if (p.up <= 0) { p.up = p.upv = 0; say('down'); } p.y = 0.9 + p.up; }
     if (this.stage === 'intro' && this.t > 1.5) { this.stage = 'fight'; this.next(events); }
     if (this.stage === 'fight') {
       while (this.due.length && this.due[0].at < this.t) this.add(this.due.shift());
@@ -127,7 +132,7 @@ export class Den {
       // Close to the mouse they turn towards it. Whoever misses goes back to try again.
       const quick = 0.88 + 0.42 * this.hard; if (c.back) { c.d += 9 * dt; if (c.d >= c.back) c.back = 0; return; }
       c.d -= c.pace * quick * t; if (c.d < 8 && c.d > 1.6) c.side += clamp(p.side - c.side, -1.7 * t, 1.7 * t);
-      if (c.d < 1.15) { if (Math.abs(c.side - p.side) < 1.25) this.ouch('scratch', say, { cat: c }); c.act = 0.5; c.back = c.kind === 'knight' ? 13 : 21; }
+      if (c.d < 1.15) { if (Math.abs(c.side - p.side) < 1.25) { if (p.up > 0.9) say('over', { cat: c }); else this.ouch('scratch', say, { cat: c }); } c.act = 0.5; c.back = c.kind === 'knight' ? 13 : 21; }
     } else if (c.kind === 'thrower') {
       if ((c.timer -= t) < 0) { c.timer = this.between(3, 3.8) - 1.2 * this.hard; c.act = 0.5; this.throw(c, p.lane, say); }
     } else {
@@ -143,7 +148,7 @@ export class Den {
   dodge(p, dt, say) {
     for (const y of this.yarn) {
       y.t += dt; const air = 1 - 0.25 * this.hard, u = Math.min(1, y.t / air), v = 7.5 + 4 * this.hard, z = y.lane * LANE; if (u < 1) { y.at = [y.from[0] + (8.5 - y.from[0]) * u, y.from[1] + (0.6 - y.from[1]) * u + 4 * u * (1 - u) * 1.4, y.from[2] + (z - y.from[2]) * u]; continue; }
-      const was = y.at[0]; y.at = [8.5 - v * (y.t - air), 0.6 + Math.abs(Math.sin(y.t * 7)) * 0.35, z]; if (was > 0.8 && y.at[0] <= 0.8 && Math.abs(z - p.side) < 1.2) { y.gone = true; this.ouch('yarn', say, {}); } if (y.at[0] < -7) y.gone = true;
+      const was = y.at[0]; y.at = [8.5 - v * (y.t - air), 0.6 + Math.abs(Math.sin(y.t * 7)) * 0.35, z]; if (was > 0.8 && y.at[0] <= 0.8 && Math.abs(z - p.side) < 1.2) { if (p.up > 0.6) say('over', { yarn: y }); else { y.gone = true; this.ouch('yarn', say, {}); } } if (y.at[0] < -7) y.gone = true;
     }
     this.yarn = this.yarn.filter((y) => !y.gone);
     for (const s of this.slams) { s.t += dt; if (!s.hit && s.t >= s.wait) { s.hit = true; say('slam', { lanes: s.lanes }); if (s.lanes.some((l) => Math.abs(l * LANE - p.side) < 1.15)) this.ouch('slam', say, {}); } }

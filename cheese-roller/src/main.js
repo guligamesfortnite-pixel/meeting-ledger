@@ -24,6 +24,7 @@ import { BRIE, Brie, LEAD, Line, Rival, pickRun } from './race.js';
 import { Sheets, clock } from './sheets.js';
 import { LANDS } from './lands.js';
 import { Kingdom } from './kingdom.js';
+import { Juice, calm } from './juice.js';
 import { SHOTS } from './den.js';
 import { Mountain } from './mountain.js';
 import { challenge, timeLeft } from './daily.js';
@@ -54,7 +55,7 @@ for (const o of scene.children.slice(course)) o.traverse((c) => { if (!c.isLight
 sky.onThunder = () => sound.play('thunder');
 scene.add(hero.root); hero.root.rotation.order = 'YXZ';
 const mountain = new Mountain(scene, mats, world);
-const trail = new Trail(scene), kingdom = new Kingdom(scene, mats, world, trail, dust);
+const trail = new Trail(scene), kingdom = new Kingdom(scene, mats, world, trail, dust), juice = new Juice(scene, dust);
 function wear(kind, item) {
   if (kind === 'sweater') { hero.setSweater(item); return; }
   hero.setCheese(item); trail.setSkin(item); dust.crumbs = item.crumb;
@@ -145,7 +146,7 @@ function newRun(playing, match = null, daily = false) {
   book.close(); pageT = 0; player && (player.den = null); soften(from); vision.burst = 0; hinted = null;
   bonus = 0; if (!playing) today = null; else if (today) { today = challenge(); loadRecord(); ui.text('goal', String(today.goal)); }
   const seed = race ? race.seed : today ? today.seed : (Math.random() * 2 ** 31) | 0; level = new Level(seed, false, race ? FINISH : 0, from); level.home = from; level.ask = level.fight = playing && !race; level.cheeseOn = shop.on.cheese; if (!match) try { localStorage.setItem('cheeseRoller.home', home); } catch { /* private window */ } scout = race ? null : seed; if (playing && !race) online.startRun(seed, today?.day); player = newPlayer(); player.ground = level.solids[0];
-  shop.close(); trail.clear(); hero.lookY = -0.72; faster = 1; runTime = 0; charge = 0; buffered = null; holding = false; timeScale = 1; streak = 0; bestAtStart = best;
+  shop.close(); trail.clear(); hero.lookY = -0.72; faster = 1; runTime = 0; charge = 0; buffered = null; holding = false; timeScale = 1; streak = 0; bestAtStart = best; heat = fever = tricks = chain = 0; trick = null; punch = bob = bobV = 0; juice.clear();
   world.setLevel(level); world.sync(); hero.reset(); sound.playing = playing;
   state = playing ? 'play' : 'title'; show(state); if (today) ui.toast(`Daily goal: ${today.goal}`); cam.y = 0;
   if (playing) { book.find(`w${from}`); cam.x = Math.min(cam.x, 3); hero.impulse(-2); }
@@ -236,6 +237,39 @@ addEventListener('hashchange', followLink);
 
 const score = () => Math.floor(Math.max(0, player.far, player.x)) + player.cheese * 10;
 
+// Cheese fever. Cheese, tricks and close calls fill the meter. When it is full, all cheese comes flying for a while.
+const FEVER = 14, FEVER_TIME = 8, TRICKS = [['flip', 'BACKFLIP!'], ['front', 'FRONT FLIP!'], ['twist', 'TWISTER!'], ['super', 'SUPER MOUSE!'], ['hand', 'HANDSTAND!'], ['wheel', 'CARTWHEEL!']], WOW = ['#ff7a3c', '#ff5f8f', '#4fb8ff', '#5fcf5a', '#b07bff', '#ffb52e'];
+let heat = 0, cooler = 0, fever = 0, trick = null, lastTrick = -1, tricks = 0, punch = 0, bob = 0, bobV = 0, chain = 0, chainT = 0, idleTrick = 4;
+const soft = () => (calm.matches ? 0.25 : 1);
+function warm(n) {
+  if (state !== 'play' || player.den || fever > 0) return; heat = Math.min(FEVER, heat + n); cooler = 2.5; if (heat < FEVER) return;
+  fever = FEVER_TIME; ui.toast('Cheese fever!'); sound.play('fever'); punch = 1; player.fx.magnet = Math.max(player.fx.magnet ?? 0, FEVER_TIME); juice.ring(player.x, player.y, player.z, { color: '#ff9ad0', size: 7, life: 0.6 }); juice.burst(player.x, player.y + 0.8, player.z, 22, { k: 1.4, vx: 5 }); juice.confetti(player.x + 2, player.y + 1, player.z, 50);
+}
+// A tap in the air does a trick. Landing it counts.
+function doTrick() {
+  if (state !== 'play' || trick || player.ground || player.ride || player.den || player.coyote > 0 || player.vy < -7.5 || player.fx.double > 0 && !player.aired) return; let i; do i = Math.floor(Math.random() * TRICKS.length); while (i === lastTrick); lastTrick = i;
+  trick = { i, t: 0 }; hero.doTrick(TRICKS[i][0]); sound.play('trick'); juice.ring(player.x, player.y + 0.6, player.z, { color: WOW[i], size: 1.9, life: 0.3 });
+}
+function landTrick() {
+  const q = trick; trick = null; hero.stopTrick(); if (!q || q.t < 0.26) return; tricks++; warm(2); sound.play('landed', tricks % 8); juice.say(TRICKS[q.i][1], player.x + 1, player.y + 3, player.z, { color: WOW[q.i], size: 1.15 }); juice.burst(player.x, player.y + 0.3, player.z, 10, { color: WOW[q.i], vx: player.vx * 0.6 }); juice.ring(player.x, player.y - R + 0.05, player.z, { color: WOW[q.i], size: 3.2, flat: true }); punch = Math.max(punch, 0.5);
+}
+// Something dangerous went by with hardly any room.
+function closeCall() { warm(2); sound.play('close'); juice.say('CLOSE ONE!', player.x + 1.2, player.y + 3, player.z, { color: '#ff5f5f', size: 1.05 }); if (!race) timeScale = Math.min(timeScale, 0.45); punch = 0.8; }
+function watchCloseCalls(from) {
+  if (player.ride || player.road || player.den) return; const x = player.x, low = player.y - R, past = (at) => from < at && x >= at;
+  for (const t of level.traps) if (past(t.x + t.w * 0.4) && !player.ground && low - t.top - t.h < 0.42) return closeCall();
+  for (const s of level.solids) if (s.type === 'crate' && past(s.x1 + 0.3) && !player.ground && low > s.top && low - s.top < 0.4) return closeCall();
+  for (const f of level.forks) if (past(f.px)) { const [tx, ty] = forkPoint(f, FORK_LEN); if (Math.hypot(tx - x, ty - player.y - 1.5) < 1.5) return closeCall(); }
+}
+function party(real, dt) {
+  if (trick) trick.t += dt; if (fever > 0) { fever -= dt; if (fever <= 0) { fever = 0; heat = 0; sound.play('fade'); } } else if ((cooler -= dt) < 0) heat = Math.max(0, heat - dt * 0.7); if (state !== 'play') { fever = 0; heat = 0; trick = null; }
+  juice.fever = fever > 0 && !player.den ? Math.min(1, fever) : 0; ui.heat(fever > 0 ? fever / FEVER_TIME : heat / FEVER, fever > 0); punch = Math.max(0, punch - real * 2.6); chainT -= real; if (chainT < 0) chain = 0;
+  const a = -170 * bob - 13 * bobV; bobV += a * Math.min(real, 0.03); bob += bobV * Math.min(real, 0.03);
+  if (state === 'title' && !hero.trick && (idleTrick -= real) < 0) { idleTrick = 3.5 + Math.random() * 4; hero.doTrick(TRICKS[Math.floor(Math.random() * 3)][0], 0.7); hero.impulse(4); }
+  if (fever > 0 && Math.random() < real * 14) juice.burst(player.x - 0.4, player.y + Math.random(), player.z, 1, { k: 0.6, vx: player.vx * 0.4 });
+  const pace = player.vx / START_SPEED, flying = player.ride?.phase === 'fly'; juice.update(dt, camera, { x: player.x, y: player.y, z: player.z, speed: player.vx, up: player.up, low: player.road || player.den ? player.y - R - player.up : cam.ground ?? 0, wide: mountain.on || kingdom.on, gust: state !== 'play' || player.den ? 0 : clamp((pace - 1.12) * 0.9 + (rush - 1) * 1.2 + (fever > 0 ? 0.35 : 0) + (flying ? 0.7 : 0), 0, 1) });
+}
+
 // In the Cats' Kingdom. The mouse pointer or a finger says where to shoot; the space bar goes for the nearest cat.
 const point = { x: 0, y: 0, on: false };
 const touchy = () => matchMedia('(pointer: coarse)').matches;
@@ -243,20 +277,24 @@ function aimAt(e) { point.x = e.clientX; point.y = e.clientY; point.on = true; }
 function shootAt() { return point.on ? kingdom.pick(point.x, point.y, camera, player.den) : null; }
 function denEvent(e) {
   const what = e.what, X = kingdom.ox;
-  if (what === 'enter') { holding = false; charge = 0; buffered = null; point.on = false; trail.clear(); setLand(KINGDOM); cam.den = 0; vision.color('#1b0d38'); vision.burst = 0; vision.veil = 1; player.lane = 0; ui.toast('The Cats\u2019 Kingdom!'); sound.play('meow', 0.5); sound.play('warp'); book.find('w17'); book.find('cat'); ui.tip(touchy() ? 'Tap the cats to melt them. Swipe to dodge.' : 'Click the cats to melt them. Dodge with the arrow keys.'); return; }
+  if (what === 'enter') { holding = false; charge = 0; buffered = null; point.on = false; trail.clear(); setLand(KINGDOM); cam.den = 0; vision.color('#1b0d38'); vision.burst = 0; vision.veil = 1; player.lane = 0; ui.toast('The Cats\u2019 Kingdom!'); sound.play('meow', 0.5); sound.play('warp'); book.find('w17'); book.find('cat'); ui.tip(touchy() ? 'Tap the cats! Swipe to dodge, swipe up to hop.' : 'Click the cats! Arrow keys dodge, up arrow hops.'); return; }
   if (state !== 'play') return; kingdom.hear(e);
   if (what === 'wave') { if (e.n) { ui.toast('More cats!'); ui.tip(''); } else ui.toast(SHOTS[level.cheeseOn].say); sound.play('meow', 1); }
-  if (what === 'king') { ui.tip(''); sound.play('meow', 0.42); shake = 0.4; }
-  if (what === 'shoot') { sound.play('shoot'); hero.impulse(-1.5); }
-  if (what === 'splat') { sound.play('splat', e.cat ? 1 : 0); }
-  if (what === 'beaten') { const c = e.cat; sound.play('pop'); sound.play('meow', c.kind === 'king' ? 0.4 : c.kind === 'knight' ? 0.75 : 1.2); if (!c.called) { streak++; ui.pop(); } if (c.kind === 'king') { shake = 0.7; timeScale = 0.35; } }
+  if (what === 'king') { ui.tip(''); sound.play('meow', 0.42); shake = 0.4; juice.say('ROAR!', X + 11, camera.aspect < 1 ? 1.2 : 3.4, camera.aspect < 1 ? 0 : -4.6, { color: '#ff4d5e', size: 1.7, life: 1.5 }); for (let i = 0; i < 3; i++) juice.ring(X + 14, 3.4, 0, { color: '#ffd23f', size: 5 + i * 3, life: 0.5 + i * 0.2 }); }
+  if (what === 'over') { sound.play('close'); juice.say('NICE HOP!', X + 1.5, 4.4, player.z, { color: '#4fb8ff', size: 1.1 }); juice.burst(X + 0.5, 1.4, player.z, 8, { color: '#8fe4ff' }); }
+  if (what === 'down') { sound.play('land', 0.4); hero.impulse(-5); juice.ring(X, 0.06, player.z, { color: '#c9b0ff', size: 2.2, flat: true }); }
+  if (what === 'shoot') { sound.play('shoot'); hero.impulse(-1.5); punch = Math.max(punch, 0.16); juice.ring(X + 1.1, 1.9 + player.up, player.z, { color: SHOTS[level.cheeseOn].a, size: 0.8, life: 0.16 }); }
+  if (what === 'splat') { sound.play('splat', e.cat ? 1 : 0); juice.ring(X + e.d - 0.4, e.up + 0.2, e.side, { color: SHOTS[level.cheeseOn].a, size: e.cat ? 1.7 : 1.1, life: 0.26 }); }
+  if (what === 'beaten') { const c = e.cat; sound.play('pop'); sound.play('meow', c.kind === 'king' ? 0.4 : c.kind === 'knight' ? 0.75 : 1.2); if (!c.called) { streak++; ui.pop(); } chain = chainT > 0 ? chain + 1 : 1; chainT = 2.6; if (c.kind === 'king') { juice.say('BOOM!', X + 10, 1.6, 0, { color: '#ffb52e', size: 2.4, life: 1.2 }); juice.confetti(X + 13, 4, 0, 130, 1.5); for (let i = 0; i < 3; i++) juice.ring(X + 13, 3, 0, { color: PARTY_RINGS[i], size: 6 + i * 3, life: 0.6 + i * 0.2 }); juice.show(7, (i) => [X + 20, 9 + (i % 3) * 2.2, (i - 3) * 4.2], () => sound.play('bang')); } else { juice.say(chain > 3 ? 'WOW!' : ['POP!', 'DOUBLE!', 'TRIPLE!'][chain - 1], X + c.d - 0.5, c.up + c.tall * 1.9, c.side, { color: WOW[(c.id + chain) % 6], size: 1.35 + chain * 0.18 }); juice.confetti(X + c.d, c.up + 1.4, c.side, 12, 0.8); juice.burst(X + c.d - 0.5, c.up + 1.4, c.side, 8, { color: SHOTS[level.cheeseOn].a }); punch = Math.max(punch, 0.4); } if (c.kind === 'king') { shake = 0.7; timeScale = 0.35; } }
   if (what === 'throw') sound.play('throw'); if (what === 'call') sound.play('meow', 0.6); if (what === 'warn') sound.play('spit'); if (what === 'shield') sound.play('clang'); if (what === 'heal') { sound.play('good'); dust.power(player.x, player.y + 0.6, true); }
-  if (what === 'slam') { sound.play('slam'); shake = 0.6; for (const l of e.lanes) { dust.z = l * 2.3; dust.dust(X + 0.3, 0, 1, 0, [0.7, 0.6, 0.95]); } dust.z = player.z; }
-  if (what === 'hurt') { sound.play('bonk'); hero.impulse(-7); shake = 0.5; dust.burst(player.x + 0.4, player.y); ui.toast({ scratch: 'Scratched!', yarn: 'Yarn!', slam: 'Squashed!' }[e.why]); }
-  if (what === 'won') { ui.toast('You beat the cats!'); ui.tip(''); sound.play('best'); hero.impulse(6); player.den.holding = false; }
+  if (what === 'slam') { sound.play('slam'); shake = 0.6; for (const l of e.lanes) { dust.z = l * 2.3; dust.dust(X + 0.3, 0, 1, 0, [0.7, 0.6, 0.95]); juice.ring(X, 0.07, l * 2.3, { color: '#b9a0ff', size: 5, life: 0.5, flat: true }); } bobV -= 4; dust.z = player.z; }
+  if (what === 'hurt') { chain = 0; vision.color('#ff2f4a'); vision.veil = Math.max(vision.veil, 0.42); sound.play('bonk'); hero.impulse(-7); shake = 0.5; dust.burst(player.x + 0.4, player.y); ui.toast({ scratch: 'Scratched!', yarn: 'Yarn!', slam: 'Squashed!' }[e.why]); }
+  if (what === 'won') { hero.doTrick('flip', 0.8); juice.show(5, (i) => [X + 22, 8 + (i % 2) * 3, (i - 2) * 5], () => sound.play('bang')); ui.toast('You beat the cats!'); ui.tip(''); sound.play('best'); hero.impulse(6); player.den.holding = false; }
 }
 // On a mountain road: arrow keys, A and D, or a swipe.
-function turn(d) { if (state !== 'play' || !steer(player, d)) return; hero.impulse(1.6); if (sound.ctx) sound.hiss(sound.ctx.currentTime, 0.16, 700, 0.1, 'bandpass', sound.fx, 1900); }
+const PARTY_RINGS = ['#ffe14a', '#ff8fc0', '#8fe4ff'];
+function leap() { if (state !== 'play' || !player.den?.leap(player)) return; player.den.holding = false; sound.play('jump', 0.5); hero.impulse(5); hero.doTrick(Math.random() < 0.5 ? 'flip' : 'front', 0.6); juice.ring(player.x, 0.06, player.z, { color: '#c9b0ff', size: 1.8, flat: true }); }
+function turn(d) { if (state !== 'play' || !steer(player, d)) return; hero.impulse(1.6); if (!(player.up > 0.3)) hero.doTrick('spin', 0.36); if (sound.ctx) sound.hiss(sound.ctx.currentTime, 0.16, 700, 0.1, 'bandpass', sound.fx, 1900); }
 let swipe = null;
 function press() {
   if (book.isOpen || sheets.id || picker.isOpen || race && (race.time || now() < race.t0)) return;
@@ -264,7 +302,7 @@ function press() {
   if (state === 'play' && player.den) { player.den.fire(shootAt()); player.den.holding = true; return; }
   if (state === 'title' || state === 'shop') { newRun(true); return; }
   if (state === 'dead' || state === 'over') { if (time - endTime > 0.45) { newRun(true); cam.x = player.x + 3; } return; }
-  holding = true; charge = 0;
+  doTrick(); holding = true; charge = 0;
 }
 function release() {
   if (player.den) player.den.holding = false;
@@ -277,7 +315,7 @@ function doJump(c) {
 }
 const tint = () => { const h = sky.pal.hs, k = 0.55 + sky.pal.hI * 0.35; return [k * (0.55 + h.r * 0.5), k * (0.5 + h.g * 0.45), k * (0.42 + h.b * 0.45)]; };
 
-const WHY = { scratch: ['Scratched!', 'Melt the cats before they reach you.'], yarn: ['Knocked over!', 'Change lanes when yarn comes rolling.'], slam: ['Squashed!', 'Leave the red paw print, quickly.'], trap: ['Snap!', 'The mousetrap got you.'], crate: ['Bonk!', 'That crate was solid.'], rock: ['Bonk!', 'That rock was not going to move.'], boulder: ['Rolled over!', 'Change lanes before the boulder comes.'], snowman: ['Brrr!', 'The snowman says sorry.'], tree: ['Bonk!', 'Trees don\u2019t step aside.'], walker: ['Oops!', 'Go around the penguins.'], log: ['Tripped!', 'Hop over the logs.'], fence: ['Tripped!', 'Hop over the fences.'], fork: ['Forked!', 'Stay low when the fork swings by.'], plat: ['Bonk!', 'Let go just before the edge.'], mover: ['Bonk!', 'Let go just before the edge.'], swing: ['So close!', 'Jump at the end to land on the swing.'], fall: ['Whoops!', 'A long way down, into soft clouds.'] };
+const WHY = { scratch: ['Scratched!', 'Melt the cats before they reach you.'], yarn: ['Knocked over!', 'Hop or change lanes when yarn comes rolling.'], slam: ['Squashed!', 'Leave the red paw print, quickly.'], trap: ['Snap!', 'The mousetrap got you.'], crate: ['Bonk!', 'That crate was solid.'], rock: ['Bonk!', 'That rock was not going to move.'], boulder: ['Rolled over!', 'Change lanes before the boulder comes.'], snowman: ['Brrr!', 'The snowman says sorry.'], tree: ['Bonk!', 'Trees don\u2019t step aside.'], walker: ['Oops!', 'Go around the penguins.'], log: ['Tripped!', 'Hop over the logs.'], fence: ['Tripped!', 'Hop over the fences.'], fork: ['Forked!', 'Stay low when the fork swings by.'], plat: ['Bonk!', 'Let go just before the edge.'], mover: ['Bonk!', 'Let go just before the edge.'], swing: ['So close!', 'Jump at the end to land on the swing.'], fall: ['Whoops!', 'A long way down, into soft clouds.'] };
 function tumble(kind) {
   if (kind === 'fall') sound.play('whee');
   else { hero.startTumble(); hero.impulse(-5); timeScale = 0.25; shake = 0.5; dust.burst(player.x + 0.6, player.y); sound.play(kind === 'trap' ? 'snap' : kind === 'fork' ? 'clang' : 'bonk'); }
@@ -322,12 +360,13 @@ addEventListener('keydown', (e) => {
   else if (/^(Digit|Numpad)[0-6]$/.test(e.code)) weather.force(Number(e.code.at(-1)));
   else if (e.code === 'ArrowLeft' || e.code === 'KeyA') turn(-1);
   else if (e.code === 'ArrowRight' || e.code === 'KeyD') turn(1);
+  else if ((e.code === 'ArrowUp' || e.code === 'KeyW') && player.den) { e.preventDefault(); leap(); }
   else if (e.code === 'KeyM') toggleMute();
 });
 addEventListener('keyup', (e) => { if (e.code === 'Space' && !onButton()) { e.preventDefault(); release(); } });
-addEventListener('pointerdown', (e) => { if ((e.target.closest('button, .panel, #pick, #daily, #story, .sheetbox') && !e.target.closest('[data-roll]')) || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); swipe = { id: e.pointerId, x: e.clientX, type: e.pointerType }; aimAt(e); press(); });
+addEventListener('pointerdown', (e) => { if ((e.target.closest('button, .panel, #pick, #daily, #story, .sheetbox') && !e.target.closest('[data-roll]')) || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); swipe = { id: e.pointerId, x: e.clientX, y: e.clientY, type: e.pointerType }; aimAt(e); press(); });
 // A swipe steers and is never a jump. It ends when the finger or button lets go.
-addEventListener('pointermove', (e) => { if (player.den && e.pointerType === 'mouse') { aimAt(e); return; } if (!swipe || e.pointerId !== swipe.id || !(player.road || player.den) || state !== 'play') return; const d = e.clientX - swipe.x; if (Math.abs(d) < 26) return; swipe.x = e.clientX; holding = false; charge = 0; if (player.den) player.den.holding = false; turn(Math.sign(d)); });
+addEventListener('pointermove', (e) => { if (player.den && e.pointerType === 'mouse') { aimAt(e); return; } if (!swipe || e.pointerId !== swipe.id || !(player.road || player.den) || state !== 'play') return; const d = e.clientX - swipe.x, dy = e.clientY - swipe.y; if (player.den && dy < -34 && -dy > Math.abs(d)) { swipe.y = 1e9; player.den.holding = false; leap(); return; } if (Math.abs(d) < 26) return; swipe.x = e.clientX; holding = false; charge = 0; if (player.den) player.den.holding = false; turn(Math.sign(d)); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { if (swipe?.id === e.pointerId) swipe = null; release(e); });
 addEventListener('blur', () => { if (player.den) player.den.holding = false; swipe = null; holding = false; charge = 0; });
 addEventListener('contextmenu', (e) => { if (!e.target.closest?.('input')) e.preventDefault(); });
@@ -388,10 +427,10 @@ function moveCamera(dt) {
   const groundY = ride ? (swing ? ride.gate.py - 4.6 : player.y - R - 1.4) : player.ground ? player.ground.top : Math.min(player.y - R, (cam.ground ?? 0) + 2.6);
   if (player.alive) cam.ground = groundY;
   cam.y += (Math.max((cam.ground ?? 0) + (near ? 1.6 : 0), cam.y - 5) - cam.y) * k(ride ? (swing ? 3 : 7) : player.ground ? 3.4 : 1.8);
-  const z = lerp(lerp(8.6, 13, portrait) + cam.shop * lerp(shopTab === 'sweater' ? -0.9 : 0.5, 4.5, portrait), dist, cam.zoom) * (1 + 0.16 * vision.triple + 0.24 * cam.wide); camera.fov = 36 + (state === 'play' ? (rush - 1) * 14 : 0); camera.updateProjectionMatrix(); shake = Math.max(0, shake - dt * 1.4);
-  const sx = Math.sin(time * 71) * shake * 0.35, sy = Math.cos(time * 57) * shake * 0.35;
+  const z = lerp(lerp(8.6, 13, portrait) + cam.shop * lerp(shopTab === 'sweater' ? -0.9 : 0.5, 4.5, portrait), dist, cam.zoom) * (1 + 0.16 * vision.triple + 0.24 * cam.wide); camera.fov = 36 + (state === 'play' ? (rush - 1) * 14 - punch * 2.6 * soft() : 0); camera.updateProjectionMatrix(); shake = Math.max(0, shake - dt * 1.4);
+  const sx = Math.sin(time * 71) * shake * 0.35 * soft(), sy = Math.cos(time * 57) * shake * 0.35 * soft() + bob * soft();
   camera.position.set(cam.x - lerp(-0.7, 0.7, cam.zoom) + sx, cam.y + lerp(2.6, 4.5, cam.zoom) + sy, z);
-  look.set(cam.x + sx, cam.y + lerp(lerp(1.72, 2.5, portrait) - cam.shop * portrait * 3.7, lerp(2.15, 1.2, portrait), cam.zoom) + sy, 0); camera.lookAt(look); vision.tilt(camera);
+  look.set(cam.x + sx, cam.y + lerp(lerp(1.72, 2.5, portrait) - cam.shop * portrait * 3.7, lerp(2.15, 1.2, portrait), cam.zoom) + sy, 0); camera.lookAt(look); cam.roll = lerp(cam.roll ?? 0, state !== 'play' || player.ride ? 0 : (player.ground ? 0 : clamp(player.vy * 0.0032, -0.032, 0.032)) + (fever > 0 ? Math.sin(time * 5) * 0.009 : 0), k(6)); camera.rotateZ(cam.roll * soft()); vision.tilt(camera);
   // The world cards cover the lower part of the screen, so the swing moves up while they are open.
   cam.pick = (cam.pick ?? 0) + ((picker.isOpen ? 1 : 0) - (cam.pick ?? 0)) * (1 - Math.exp(-dt * 5)); const cover = cam.pick * picker.cover; if (cover > 0.002) { camera.position.z += cover * 9; camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * cover * 0.56, innerWidth, innerHeight); } else if (camera.view) camera.clearViewOffset();
   if (mountain.on) hillCamera(dt); if (kingdom.on) denCamera(dt);
@@ -412,8 +451,10 @@ function hillCamera(dt) {
 // In the Cats' Kingdom it stands behind the mouse, so the whole courtyard is in view.
 function denCamera(dt) {
   const tall = clamp((1.15 - camera.aspect) / 0.6, 0, 1), k = 1 - Math.exp(-dt * 7), x = player.x, close = 1 - Math.min(1, cam.den = (cam.den ?? 0) + dt / 1.6), e = close * close * close; cam.dz = lerp(cam.dz ?? 0, player.z, k);
-  camera.position.set(x - lerp(8.4, 9.6, tall) + e * 5, lerp(6.1, 7.6, tall) + e * 5 + Math.cos(time * 57) * shake * 0.3, cam.dz * 0.62 + Math.sin(time * 71) * shake * 0.25 + e * 6);
-  look.set(x + 9.5, lerp(1.25, 0.5, tall) + e * 2, cam.dz * 0.42); camera.up.set(0, 1, 0); camera.lookAt(look); camera.fov = lerp(52, 69, tall); camera.updateProjectionMatrix();
+  // It never stands quite still: it drifts, leans into a dodge, pushes in on the king, and circles round at the end.
+  const s = soft(), den = player.den, king = den?.king && den.stage === 'fight' ? Math.sin(clamp(den.king.age / 1.7, 0, 1) * Math.PI) : 0, end = den?.stage === 'won' ? Math.sin(clamp(den.t / 1.5, 0, 1) * Math.PI) : 0; cam.lean = lerp(cam.lean ?? 0, player.lane * 2.3 - player.side, 1 - Math.exp(-dt * 9));
+  camera.position.set(x - lerp(8.4, 9.6, tall) + e * 5 + (king * 4 + end * 1.5) * s, lerp(6.1, 7.6, tall) + e * 5 + Math.cos(time * 57) * shake * 0.3 * s + (bob + player.up * 0.22 + Math.sin(time * 0.8) * 0.16 - king * 2.2 - end * 2.4) * s, cam.dz * 0.62 + Math.sin(time * 71) * shake * 0.25 * s + e * 6 + (Math.sin(time * 0.53) * 0.45 + end * lerp(5, 1.4, tall)) * s);
+  look.set(x + 9.5, lerp(1.25, 0.5, tall) + e * 2, cam.dz * 0.42); camera.up.set(0, 1, 0); camera.lookAt(look); camera.fov = lerp(52, 69, tall) - (punch * 3 + king * 7) * s; camera.rotateZ((cam.lean * -0.022 + Math.sin(time * 0.6) * 0.006) * s); camera.updateProjectionMatrix();
 }
 
 let last = performance.now(), clockT = 0, splashT = 0;
@@ -436,24 +477,24 @@ function tick(real) {
   if (sent) sendOff(real);
   if (state === 'play') {
     if (player.den && point.on) player.den.aim = shootAt();
-    const n = race && now() < race.t0 ? 0 : Math.max(1, Math.ceil(dt * 100)), events = [];
+    const was = player.x, n = race && now() < race.t0 ? 0 : Math.max(1, Math.ceil(dt * 100)), events = [];
     for (let i = 0; i < n && player.alive; i++) {
       runTime += dt / n; level.update(runTime); step(player, level, dt / n, events);
       if (buffered) { if (player.ground) doJump(buffered.c); else if ((buffered.t -= dt / n) < 0) buffered = null; }
     }
-    streakT -= dt; if (streakT < 0) streak = 0;
+    streakT -= dt; if (streakT < 0) streak = 0; watchCloseCalls(was);
     for (const e of events) {
-      if (e.type === 'land' && e.impact > 1.2) { const k = clamp(e.impact / 15, 0.1, 1); hero.impulse(-2 - k * 5.5); dust.dust(player.x, player.y - R, k, sky.wet, tint()); sound.play('land', k); }
-      if (e.type === 'collect') { dust.z = e.z; dust.collect(e.x, e.y); dust.z = player.z; sound.play('collect', streak); streak++; streakT = 1.1; ui.pop(); }
+      if (e.type === 'land' && e.impact > 1.2) { const k = clamp(e.impact / 15, 0.1, 1); hero.impulse(-2 - k * 5.5); dust.dust(player.x, player.y - R, k, sky.wet, tint()); sound.play('land', k); world.thump(player.ground, player.x, k); bobV -= k * 3.4; if (k > 0.35) juice.ring(player.x, player.y - R + 0.05, player.z, { size: 1.4 + k * 2.4, life: 0.36, flat: true }); } if (e.type === 'land') landTrick();
+      if (e.type === 'collect') { dust.z = e.z; dust.collect(e.x, e.y); dust.z = player.z; sound.play('collect', streak); streak++; streakT = 1.1; ui.pop(); warm(1); juice.burst(e.x, e.y, e.z ?? 0, fever > 0 ? 6 : 3, { color: fever > 0 ? null : '#ffd23f', k: 0.8, vx: player.vx * 0.7 }); if (streak === 5 || streak === 10 || streak === 20) juice.say(`${streak} IN A ROW!`, player.x + 1.4, player.y + 3, player.z, { color: '#ffb52e', size: 1.05 }); }
       if (e.type === 'power') givePower(e.kind, e.x, e.y);
       if (e.type === 'crash') die(e.kind);
       if (e.type === 'ramp' || e.type === 'grab') { holding = false; charge = 0; buffered = null; sound.play(e.type); hero.impulse(-3); if (e.type === 'grab') { if (player.ride.gate.open) askWorld(player.ride.gate); else ui.toast('Hold on tight!'); book.find('stars'); } }
       if (e.type === 'den') denEvent(e);
       if (e.type === 'paw') { holding = false; charge = 0; buffered = null; sound.play('spit'); sound.play('ramp'); hero.impulse(-5); shake = 0.3; ui.toast('It\u2019s a trap!'); }
-      if (e.type === 'launch') { sound.play('launch'); hero.impulse(6); shake = 0.35; dust.power(player.x, player.y - 0.4, true); ui.toast('Wheeee!'); }
-      if (e.type === 'kick') { holding = false; charge = 0; buffered = null; sound.play('launch'); hero.impulse(6); shake = 0.25; dust.power(player.x, player.y - 0.4, true); ui.toast('Wheeee!'); }
+      if (e.type === 'launch') { sound.play('launch'); hero.impulse(6); shake = 0.35; punch = 1; trick = null; juice.ring(player.x, player.y, 0, { color: '#ffe14a', size: 5, life: 0.5 }); juice.confetti(player.x, player.y, 0, 40); dust.power(player.x, player.y - 0.4, true); ui.toast('Wheeee!'); }
+      if (e.type === 'kick') { holding = false; charge = 0; buffered = null; sound.play('launch'); hero.impulse(6); hero.doTrick(['flip', 'twist', 'super'][Math.floor(Math.random() * 3)], 0.9); shake = 0.25; punch = 0.8; juice.confetti(player.x, player.y, player.z, 24); dust.power(player.x, player.y - 0.4, true); ui.toast('Wheeee!'); }
       if (e.type === 'world') { const out = kingdom.on, L = setLand(e.w, e.cave ? null : player.ride?.gate.road); if (out) { trail.clear(); cam.x = player.x + 3; cam.y = player.y - 3; hero.impulse(5); } if (e.cave) { trail.clear(); cam.x = player.x + 4; cam.y = cam.ground = 0; cam.wide = 0; vision.color(L.glow); } vision.burst = 0; vision.veil = 1; sound.play('warp'); ui.toast(`World ${e.land + 1}: ${L.name}`); book.find(`w${e.w}`); }
-      if (e.type === 'arrive') { shake = 0.25; if (player.road) trail.cut(); if (player.road) ui.toast(matchMedia('(pointer: coarse)').matches ? 'Swipe to steer!' : 'Steer with the arrow keys!'); }
+      if (e.type === 'arrive') { shake = 0.25; juice.cut(); hero.doTrick('front', 0.6); juice.confetti(player.x + 1, player.y, player.z, 46); if (!player.road) juice.show(5, (i) => [player.x + 2 + i * 2.2, (cam.ground ?? 0) + 5.5 + (i % 2) * 2, -5], () => sound.play('bang')); else juice.show(5, (i) => [player.x + 24, player.y + 7 + (i % 2) * 3, player.z + (i - 2) * 5], () => sound.play('bang')); if (player.road) trail.cut(); if (player.road) ui.toast(matchMedia('(pointer: coarse)').matches ? 'Swipe to steer!' : 'Steer with the arrow keys!'); }
     }
     const pace = speedAt(player.x) / START_SPEED; ui.speed(pace * rush); sound.pace = player.den ? 1.3 : (1 + (pace - 1) * 0.28) * (0.5 + rush * 0.5);
     if (pace >= faster + 0.25 && !player.ride) { faster += 0.25; ui.toast(faster % 0.5 ? 'Faster!' : `${faster.toFixed(1)}\u00d7 speed!`); sound.play('faster'); }
@@ -479,9 +520,9 @@ function tick(real) {
     if (state === 'over' && lastDeath === 'fall') { player.vy -= 24 * dt; player.y = Math.max(player.y + player.vy * dt, -90); }
   }
 
-  vision.veil = Math.max(0, vision.veil - real * 1.5); if (vision.veil < 0.01) vision.veil = 0; if (state !== 'play') vision.burst = 0; world.ride = player.ride; world.focus = player.x; if (player.den) ui.den(player.den.hearts, player.den.king && player.den.stage === 'fight' ? player.den.king.hp / player.den.king.full : null);
-  const grounded = (!!player.ground || player.ride?.phase === 'ramp') && state !== 'dead' && state !== 'over';
-  hero.root.position.set(player.x, player.y, player.z); dust.z = player.z; const way = player.road; hero.root.visible = !(player.den?.safe > 0 && state === 'play' && Math.sin(time * 34) > 0.45); hero.root.rotation.y = player.den ? (player.lane * 2.3 - player.side) * -0.2 : way ? -way.turn(player.x) - (player.lane * 2.3 - player.side) * 0.16 : 0; hero.root.rotation.x = way || player.den ? (player.lane * 2.3 - player.side) * 0.1 : 0;
+  vision.veil = Math.max(0, vision.veil - real * 1.5); if (vision.veil < 0.01) vision.veil = 0; if (state !== 'play') vision.burst = 0; party(real, dt); world.ride = player.ride; world.focus = player.x; (world.eat ??= new THREE.Vector3()).set(player.x + 0.25, player.y + 1.7, player.z); if (player.den) ui.den(player.den.hearts, player.den.king && player.den.stage === 'fight' ? player.den.king.hp / player.den.king.full : null);
+  const grounded = !(player.den && player.up > 0) && (!!player.ground || player.ride?.phase === 'ramp') && state !== 'dead' && state !== 'over';
+  hero.root.position.set(player.x, player.y + (player.ground && player.alive ? world.sag(player.ground, player.x) : 0), player.z); dust.z = player.z; const way = player.road; hero.root.visible = !(player.den?.safe > 0 && state === 'play' && Math.sin(time * 34) > 0.45); hero.root.rotation.y = player.den ? (player.lane * 2.3 - player.side) * -0.2 : way ? -way.turn(player.x) - (player.lane * 2.3 - player.side) * 0.16 : 0; hero.root.rotation.x = way || player.den ? (player.lane * 2.3 - player.side) * 0.1 : 0;
   if (!hero.tumble) hero.wheel.rotation.z = player.spin + (state === 'title' ? Math.sin(time * 1.1) * 0.07 : 0);
   hero.root.rotation.z = state === 'title' ? Math.sin(time * 1.1) * -0.025 : way ? way.slope(player.x) * 0.55 : player.ride?.turn ?? 0;
   for (const m of hero.skinMats) m.emissiveIntensity = 0.05 + sky.night * 0.1;
@@ -495,7 +536,7 @@ function tick(real) {
   trail.update(dt, player.x, player.y, state === 'title' || held ? 0 : player.vx, state === 'play' || state === 'shop' || state === 'title' ? 1 : 0, renderer.domElement.height * 1.55, shade, player.z, mountain.on || kingdom.on, player.road ? player.up : 9);
   dust.update(dt, renderer.domElement.height * 1.55);
   kingdom.update(dt, time, player, camera); mountain.update(time, player, camera, renderer.domElement.height * 1.1); if (mountain.on) { sky.light.intensity *= 1 - 0.85 * mountain.dark; sky.hemi.intensity *= 1 - 0.35 * mountain.dark; }
-  bloom.strength = (sky.look.bloom ?? lerp(0.3, 0.62, sky.night)) + mountain.dark * 0.2 + sky.u.uGold.value * sky.u.uSunVis.value * 0.12;
+  bloom.strength = (sky.look.bloom ?? lerp(0.3, 0.62, sky.night)) + mountain.dark * 0.2 + sky.u.uGold.value * sky.u.uSunVis.value * 0.12 + juice.fever * 0.12;
 
   if (today && state === 'play' && !record.won && score() >= today.goal) recordDaily(score());
   v3.set(player.x + 2.4, player.y + 0.7, player.z); view.camera = vision.apply(camera, v3, 6.4 + (player.vx - START_SPEED) * 0.45, renderer.domElement.width, renderer.domElement.height, mountain.on || kingdom.on ? 9 : undefined);
@@ -521,5 +562,5 @@ function nameTag() {
 function moveCameraAfterSky(real) { sky.update(real, time, camera, kingdom.on ? { x: player.x + 6, y: player.y, z: 0, yaw: 0 } : mountain.on ? { x: player.x, y: player.y, z: player.z, yaw: mountain.road.turn(player.x + 4) } : player.alive ? player : { x: player.x, y: cam.y }, renderer.domElement.height * 1.55); moveCamera(real); }
 
 ui.muted(sound.muted); online.hooks.changed(); newRun(false); woolly(); online.begin(); if (location.hash === '#daily') openDaily(); followLink(); idle(warmUp); cam.x = player.x - (innerWidth > innerHeight ? 2.15 : 0);
-if (location.hash === '#debug') window.cheeseRoller = { camera, kingdom, point, denEvent, get world() { return world; }, mountain, turn, paintRoad,  get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, shop, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, cam, setLand, over: () => { die('trap'); endTime -= 9; showOver(); }, jobs, get time() { return runTime; }, get race() { return race; }, get rival() { return rival; }, online, sheets, raceBrie, backOn, set clock(f) { now = f; }, picker, goTo, get sent() { return sent; }, get after() { return after; }, get scout() { return scout; }, get home() { return home; }, set home(n) { home = n; newRun(false); }, get today() { return today; }, get record() { return record; }, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
+if (location.hash === '#debug') window.cheeseRoller = { juice, warm, doTrick, leap, closeCall, get fever() { return fever; }, get heat() { return heat; }, get trick() { return trick; }, camera, kingdom, point, denEvent, get world() { return world; }, mountain, turn, paintRoad,  get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, shop, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, cam, setLand, over: () => { die('trap'); endTime -= 9; showOver(); }, jobs, get time() { return runTime; }, get race() { return race; }, get rival() { return rival; }, online, sheets, raceBrie, backOn, set clock(f) { now = f; }, picker, goTo, get sent() { return sent; }, get after() { return after; }, get scout() { return scout; }, get home() { return home; }, set home(n) { home = n; newRun(false); }, get today() { return today; }, get record() { return record; }, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
 requestAnimationFrame(frame);

@@ -178,11 +178,23 @@ export class Character {
     if (this.knit) { this.body.add(this.knit.body); this.head.add(this.knit.head); this.arms.forEach((a, i) => a.add(this.knit.arms[i])); }
   }
 
+  // A trick: the mouse leaves the cheese for a moment and turns about its own middle.
+  doTrick(kind, time = 0.52) { if (this.tumble || this.trick && kind === 'spin') return; this.trick = { kind, t: 0, time, dir: Math.random() < 0.5 ? -1 : 1 }; }
+  stopTrick() { if (this.trick) this.trick.rush = 3; }
+  turnTrick(dt) {
+    const q = this.trick; q.t += dt * (q.rush ?? 1); const u = Math.min(1, q.t / q.time), e = u * u * (3 - 2 * u), hold = Math.min(1, Math.sin(u * Math.PI) * 1.7), full = Math.PI * 2, C = 0.85; let z = 0, y = 0, x = 0, up = Math.sin(u * Math.PI) * (q.kind === 'spin' ? 0.28 : 0.95);
+    if (q.kind === 'flip') z = full * e; if (q.kind === 'front') z = -full * e; if (q.kind === 'spin') y = full * e * q.dir; if (q.kind === 'twist') { y = full * 2 * e; z = -0.35 * hold; }
+    if (q.kind === 'super') { z = -1.45 * hold; up *= 0.85; } if (q.kind === 'hand') { z = Math.PI * hold; up = 0.35 * hold; y = full * e * 0.5 * 2; } if (q.kind === 'wheel') { x = full * e; z = 0.3 * hold; }
+    this.mouse.rotation.set(x, y, z); const cz = Math.cos(z) * Math.cos(x); this.mouse.position.set(Math.sin(z) * C, R + C + up - cz * C, -Math.sin(x) * C);
+    if (q.kind === 'super') this.arms.forEach((a, i) => { a.rotation.x = (i ? 1 : -1) * 0.5; a.rotation.z = 2.6; });
+    if (u >= 1) { this.trick = null; this.mouse.rotation.set(0, 0, 0); this.mouse.position.set(0, R, 0); }
+  }
+
   impulse(v) { this.squashV += v; this.wheelSquashV += v * 0.4; }
 
   reset() {
     this.squash = this.squashV = this.wheelSquash = this.wheelSquashV = 0;
-    this.mouse.position.set(0, R, 0); this.mouse.rotation.set(0, 0, 0); this.wheel.position.set(0, 0, 0); this.tumble = null;
+    this.mouse.position.set(0, R, 0); this.mouse.rotation.set(0, 0, 0); this.wheel.position.set(0, 0, 0); this.tumble = this.trick = null;
     this.root.visible = true;
   }
 
@@ -230,6 +242,7 @@ export class Character {
     this.eyes.forEach((e) => { e.visible = !shut; }); this.lids.forEach((l) => { l.visible = shut; });
     this.tail.update(t, s.idle ? 0.1 : 0.8, s.grounded ? 0 : clamp(-s.vy * 0.06, -1, 1));
 
+    if (this.trick) this.turnTrick(dt);
     if (this.tumble) {
       const q = this.tumble; q.vy -= 26 * dt; q.wvy -= 26 * dt;
       this.mouse.position.x += q.vx * dt; this.mouse.position.y += q.vy * dt; this.mouse.position.z += q.vz * dt; this.mouse.rotation.z += q.spin * dt;
@@ -238,5 +251,5 @@ export class Character {
   }
 
   // Thrown off after hitting something: up, over and out toward the viewer.
-  startTumble() { this.tumble = { vx: -2.2, vy: 10, vz: 2.6, spin: 7, wvx: -3.4, wvy: 6.5 }; }
+  startTumble() { if (this.trick) { this.trick = null; this.mouse.rotation.set(0, 0, 0); this.mouse.position.set(0, R, 0); } this.tumble = { vx: -2.2, vy: 10, vz: 2.6, spin: 7, wvx: -3.4, wvy: 6.5 }; }
 }

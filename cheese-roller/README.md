@@ -13,6 +13,7 @@ cd cheese-roller && npm start
 The game opens in your browser (or go to http://localhost:5173).
 
 - **Space**, touch or mouse: hold to charge, let go to jump. Hold longer to jump higher and farther.
+- **Tap again in the air**: the mouse does a trick (backflip, handstand, super mouse and more).
 - **Left and right arrows** (or A and D, or a swipe): steer on the mountain roads.
 - **1-6**: try a sky (sunny, sunset, night, cloudy, rain, storm). **0** returns to the live sky.
 - **M**: sound on or off.
@@ -35,12 +36,18 @@ The ground is random too: gaps, heights, traps, stairs and stepping stones are n
 
 Names, colours and scenery are in `src/lands.js`; the ramps, swings and flights are in `src/logic.js`.
 
+## Tricks and cheese fever
+
+Cheese, landed tricks and close calls fill the bar under the score. When it is full, **cheese fever** starts: for eight seconds the mouse leaves a rainbow and a magnet pulls in all the cheese. Tricks never change how high or far a jump goes, so every course stays fair.
+
+Confetti, comic words, fireworks, wind and the rainbow are in `src/juice.js`; the meter and the tricks are in `src/main.js` and `src/character.js`. If the device asks for reduced motion, camera moves and wind are toned down.
+
 ## The Cats' Kingdom
 
 Some milestones have no ramp and no swing, only a plate with a huge golden cheese and a sign that says FREE CHEESE. It is a trap: a giant paw grabs the mouse and takes it to the courtyard of the cats.
 
 - **Shoot melted cheese** by clicking or tapping a cat. Hold to keep shooting. The space bar goes for the nearest cat.
-- **Dodge** with the arrow keys or a swipe. There are three lanes. Yarn balls come rolling, and a red paw print shows where a big paw is about to land.
+- **Dodge** with the arrow keys or a swipe. There are three lanes. **Hop** over yarn and claws with the up arrow, W or a swipe up; a big paw reaches you in the air too. Yarn balls come rolling, and a red paw print shows where a big paw is about to land.
 - You have **three hearts**, and get one back after each wave. Two waves of cats come first, then the Cat King.
 - Beat the king and the portal to the next world opens. Each cat gives cheese.
 - **Every cheese skin melts in its own way**: chili burns, blue cheese jumps from cat to cat, camembert splashes wide, and so on.

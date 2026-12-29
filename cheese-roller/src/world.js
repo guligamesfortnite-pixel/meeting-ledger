@@ -117,7 +117,7 @@ export class World {
       planks.setColorAt(i, col.setHSL(0.09 + r * 0.03, 0.15 + Math.random() * 0.25, 0.78 + Math.random() * 0.17));
       for (const [k, nz] of [[0, 1.2], [1, -1.2]]) nails.setMatrixAt(i * 2 + k, mat4.makeTranslation(x, -0.008, nz));
     }
-    planks.castShadow = planks.receiveShadow = true; g.add(planks, nails);
+    planks.castShadow = planks.receiveShadow = true; g.add(planks, nails); g.userData.boards = { planks, nails, n, w, flat: planks.instanceMatrix.array.slice(), pins: nails.instanceMatrix.array.slice() };
     for (const z of [1.2, -1.2]) g.add(this.mesh(new RoundedBoxGeometry(len - 0.4, 0.34, 0.32, 2, 0.08), L.beam, [len / 2, -0.47, z]));
     this.lands.dress(g, len, s.w, s.type === 'mover');
 
@@ -270,9 +270,19 @@ export class World {
   }
 
   // hide: 0 to 1, how far the cheese has vanished.
+  // Landing sends a wave through the planks, away from the cheese. k: how hard it came down.
+  thump(ground, x, k) { const v = this.views.get(ground?.id); if (!v?.obj.userData.boards) return; (v.waves ??= []).push({ x: x - ground.x0, t: 0, k: k * 0.34 }); if (v.waves.length > 3) v.waves.shift(); }
+  swell(v, x) { let y = 0; for (const w of v.waves) { const d = Math.abs(x - w.x), a = w.t * 15 - d; if (a > 0) y -= w.k * Math.min(1, a * 0.9) * Math.exp(-a * 0.32 - d * 0.13) * Math.cos(a * 0.95); } return y; }
+  // How much the boards have moved under the mouse.
+  sag(ground, x) { const v = this.views.get(ground?.id); return v?.waves?.length ? this.swell(v, x - ground.x0) : 0; }
+  ripple(v, dt) {
+    const b = v.obj.userData.boards, P = b.planks.instanceMatrix, N = b.nails.instanceMatrix; for (const w of v.waves) w.t += dt; v.waves = v.waves.filter((w) => w.t < 1.5);
+    for (let i = 0; i < b.n; i++) { const x = (i + 0.5) * b.w, y = this.swell(v, x), r = (this.swell(v, x + 0.3) - this.swell(v, x - 0.3)) / 0.6, k = i * 16; P.array[k + 13] = b.flat[k + 13] + y; P.array[k + 1] = b.flat[k + 1] + r * b.flat[k]; for (const j of [0, 1]) N.array[(i * 2 + j) * 16 + 13] = b.pins[(i * 2 + j) * 16 + 13] + y; } P.needsUpdate = N.needsUpdate = true;
+  }
+
   update(dt, t, wind) {
     for (const v of this.views.values()) {
-      const d = v.data, o = v.obj;
+      const d = v.data, o = v.obj; if (v.waves?.length) this.ripple(v, dt);
       if (o.userData.gate) {
         const u = o.userData, r = this.ride?.gate === d ? this.ride : null; u.swirl.material.uniforms.t.value = t; u.portal.children[1].scale.setScalar(1 + Math.sin(t * 3) * 0.03);
         // On a swing the portal takes the colour of the world that is being looked at.
@@ -294,7 +304,8 @@ export class World {
       else if (o.userData.arm) { const a = o.userData.arm; a.rotation.z = d.snapped ? Math.min(Math.PI * 0.96, a.rotation.z + dt * 32) : 0.42 + Math.sin(t * 3 + d.x) * 0.05; }
       else if (o.userData.phase !== undefined) {
         o.position.x = d.x; if (d.hill) o.position.z = d.z ?? 0;
-        if (d.taken) { v.gone = (v.gone || 0) + dt * 5.5; o.scale.setScalar(Math.max(0.001, 1.12 * (1 + v.gone * 0.8) * (1 - v.gone))); o.position.y += dt * 3; o.visible = v.gone < 1; }
+        if (d.taken) { // It jumps up, then dives into the mouse.
+          v.gone = (v.gone || 0) + dt * 3.4; const g = Math.min(1, v.gone), m = this.eat ?? o.position; v.from ??= o.position.clone(); o.position.lerpVectors(v.from, m, g * g); o.position.y += Math.sin(g * Math.PI) * 1.1; o.rotation.y += dt * 16; o.scale.setScalar(Math.max(0.001, 1.12 * (1 + Math.sin(g * Math.PI) * 0.35) * (1 - g ** 3))); o.visible = g < 1; }
         else { o.rotation.set(0.35, Math.sin(t * 1.9 + d.x * 0.5) * 0.85, 0.25); o.position.y = d.y + Math.sin(t * 2.6 + d.x) * 0.08; o.scale.setScalar(Math.max(0.001, 1.12 * (1 - this.hide))); o.visible = this.hide < 0.98; }
       } else if (o.userData.power) {
         const s = o.userData.power, beat = 1 + Math.sin(t * 5 + d.x) * 0.05;

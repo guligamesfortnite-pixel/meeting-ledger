@@ -335,7 +335,7 @@ function ride(p, lvl, dt, events) {
   if (r.phase === 'den') { p.den.step(p, dt, events); if (p.den.done) emerge(p, r, events); return; }
   if (r.phase === 'paw' && r.t >= PAW.end) {
     if (!lvl.fight) { emerge(p, r, events); return; }
-    r.phase = 'den'; r.t = 0; r.turn = 0; p.den = new Den(g.den, lvl.cheeseOn, rng((g.id * 7919) ^ Math.floor(lvl.time * 1000))); p.den.x0 = p.x = g.x0; p.y = R; p.vx = p.vy = 0; p.lane = p.side = p.z = p.up = 0; p.ground = YARD; events.push({ type: 'den', what: 'enter' }); return;
+    r.phase = 'den'; r.t = 0; r.turn = 0; p.den = new Den(g.den, lvl.cheeseOn, rng((g.id * 7919) ^ Math.floor(lvl.time * 1000))); p.den.x0 = p.x = g.x0; p.y = R; p.vx = p.vy = 0; p.lane = p.side = p.z = p.up = p.upv = 0; p.ground = YARD; events.push({ type: 'den', what: 'enter' }); return;
   }
   if (r.phase === 'paw') { at = pawPoint(g, r.t); r.turn = r.t > PAW.reach ? Math.sin(r.t * 24) * 0.2 : 0; }
   else if (r.phase === 'ramp') {
@@ -358,7 +358,7 @@ function ride(p, lvl, dt, events) {
 const YARD = { type: 'road', top: 0, x0: -1e9, x1: 1e9, dx: 0 };
 // Out of the portal in the middle of the sky, the way every other flight ends.
 function emerge(p, r, events) {
-  const g = r.gate; p.den = null; r.phase = 'fly'; r.t = FLY_TIME * 0.5; r.age = 9; r.through = true; [p.x, p.y] = flyPoint(g, 0.5); p.vx = FLY_VX; p.lane = p.side = p.z = 0; p.ground = null; events.push({ type: 'world', land: g.land, w: g.to });
+  const g = r.gate; p.den = null; r.phase = 'fly'; r.t = FLY_TIME * 0.5; r.age = 9; r.through = true; [p.x, p.y] = flyPoint(g, 0.5); p.vx = FLY_VX; p.lane = p.side = p.z = p.up = 0; p.ground = null; events.push({ type: 'world', land: g.land, w: g.to });
 }
 
 // One lane to the left (-1) or right (1), only on a mountain road.
