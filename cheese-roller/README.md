@@ -52,6 +52,8 @@ Some milestones have no ramp and no swing, only a plate with a huge golden chees
 - Beat the king and the portal to the next world opens. Each cat gives cheese.
 - **Every cheese skin melts in its own way**: chili burns, blue cheese jumps from cat to cat, camembert splashes wide, and so on.
 
+The **Cats' Kingdom** button on the start screen starts a run right in front of the trap. That skips the way there, so such a run never counts for the best score or the leaderboard, but its cheese is yours to spend. If you beat the king, the run goes on.
+
 The first visit is easy; each later one in the same run is harder. It never happens in a race. The rules are in `src/den.js`, the drawing in `src/kingdom.js`. `node tools/den-test.mjs` lets robot players of different skill fight with every cheese.
 
 ## Story

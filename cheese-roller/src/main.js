@@ -83,7 +83,7 @@ const cam = { x: 0, y: 0, zoom: 1 };
 
 // The daily challenge. today is set while one is being played; its record starts fresh every day.
 let today = null, record = { day: '', best: 0, won: false }, bonus = 0;
-const show = (s) => ui.state(today ? `${s} today` : s);
+const show = (s) => ui.state(today ? `${s} today` : visit ? `${s} visit` : s);
 function loadRecord() { const r = store.get('daily', null); record = r?.day === today.day ? { day: r.day, best: Number(r.best) || 0, won: !!r.won } : { day: today.day, best: 0, won: false }; }
 function openDaily() {
   sound.start(); if (state !== 'title' && state !== 'over') return;
@@ -139,17 +139,25 @@ function buildRoad() { const r = nextRoad(); if (!r) return false; if (r !== 'la
 function warmUp() { if (buildRoad()) { idle(warmUp); return; } const j = jobs.splice(wanted(), 1)[0]; if (!j) { setTimeout(() => idle(warmUp), 700); return; } try { j.run(); } catch (e) { console.warn(e); } idle(warmUp); }
 
 // daily: show the daily challenge's own start. It and the races always begin on the Boardwalk, the same for everyone.
-function newRun(playing, match = null, daily = false) {
+// cats: starts right in front of the bait. Such a run skips the way there, so it never counts for the best score or the leaderboard.
+let visit = null;
+function openKingdom() { sound.start(); if (state !== 'title' && state !== 'over') return; today = null; newRun(true, null, false, true); }
+function toBait(level) {
+  const g = level.gates[0], s = level.solids.find((o) => o.type === 'plat' && Math.abs(o.x1 - g.x0) < 0.01); player.x = Math.max(s.x0 + 1, g.x0 - 11); player.y = s.top + R; player.ground = s; player.vx = speedAt(player.x); visit = { from: player.x };
+  faster = 1 + Math.floor((speedAt(player.x) / START_SPEED - 1) * 4) / 4; level.generate(player.x + 95); level.prune(player.x - 32); cam.x = player.x + 5; cam.y = cam.ground = s.top; vision.color('#1b0d38'); vision.veil = 1;
+}
+function newRun(playing, match = null, daily = false, cats = false) {
   if (state !== 'title' && state !== 'shop') moveHome(); dropPick(); const from = match || daily || playing && today ? 0 : home;
   if (race && !match) endRace(); race = match; sheets.close(true);
   if (!playing || state !== 'title') sky.scatter();   // new hills for every run
   book.close(); pageT = 0; player && (player.den = null); soften(from); vision.burst = 0; hinted = null;
   bonus = 0; if (!playing) today = null; else if (today) { today = challenge(); loadRecord(); ui.text('goal', String(today.goal)); }
-  const seed = race ? race.seed : today ? today.seed : (Math.random() * 2 ** 31) | 0; level = new Level(seed, false, race ? FINISH : 0, from); level.home = from; level.ask = level.fight = playing && !race; level.cheeseOn = shop.on.cheese; if (!match) try { localStorage.setItem('cheeseRoller.home', home); } catch { /* private window */ } scout = race ? null : seed; if (playing && !race) online.startRun(seed, today?.day); player = newPlayer(); player.ground = level.solids[0];
+  visit = null; let seed; for (let i = 0; i < 80; i++) { seed = race ? race.seed : today ? today.seed : (Math.random() * 2 ** 31) | 0; level = new Level(seed, false, race ? FINISH : 0, from); if (!cats) break; while (!level.gates.length) level.generate(level.x + 60); if (level.gates[0].kind === 'bait') break; }
+  level.home = from; level.ask = level.fight = playing && !race; level.cheeseOn = shop.on.cheese; if (!match) try { localStorage.setItem('cheeseRoller.home', home); } catch { /* private window */ } scout = race ? null : seed; if (playing && !race && !cats) online.startRun(seed, today?.day); player = newPlayer(); player.ground = level.solids[0];
   shop.close(); trail.clear(); hero.lookY = -0.72; faster = 1; runTime = 0; charge = 0; buffered = null; holding = false; timeScale = 1; streak = 0; bestAtStart = best; heat = fever = tricks = chain = 0; trick = null; punch = bob = bobV = 0; juice.clear();
-  world.setLevel(level); world.sync(); hero.reset(); sound.playing = playing;
-  state = playing ? 'play' : 'title'; show(state); if (today) ui.toast(`Daily goal: ${today.goal}`); cam.y = 0;
-  if (playing) { book.find(`w${from}`); cam.x = Math.min(cam.x, 3); hero.impulse(-2); }
+  const jump = cats && level.gates[0]?.kind === 'bait'; if (jump) toBait(level); world.setLevel(level); world.sync(); hero.reset(); sound.playing = playing;
+  state = playing ? 'play' : 'title'; show(state); if (today) ui.toast(`Daily goal: ${today.goal}`); if (!jump) cam.y = 0;
+  if (playing) { book.find(`w${from}`); if (!jump) cam.x = Math.min(cam.x, 3); hero.impulse(-2); }
 }
 // On a swing you choose the next world yourself. The mouse rocks until a card is picked and that world is ready.
 let sent = null;
@@ -171,7 +179,7 @@ function sendOff(real) {
 function soften(n) { const cut = time > 0 && sky.land !== n; setLand(n); vision.color(LANDS[n].glow); vision.veil = cut ? 0.8 : 0; }
 function openShop() {
   sound.start(); if (state === 'shop' || state === 'play' || state === 'dead') return;
-  soften(0); const x = player.x; level = new Level(7, true); player = newPlayer(); player.ground = level.solids[0]; holding = false; timeScale = 1;
+  soften(0); visit = null; const x = player.x; level = new Level(7, true); player = newPlayer(); player.ground = level.solids[0]; holding = false; timeScale = 1;
   world.setLevel(level); world.sync(); hero.reset(); trail.clear(); cam.x -= x; cam.y = 0; cam.ground = 0; if (Math.abs(cam.x) > 8) cam.x = 0; cam.off = cam.x; sound.playing = false;
   state = 'shop'; show('shop'); sound.play('pick'); shop.open();
 }
@@ -235,7 +243,7 @@ function openAccount(mode) { sound.start(); if (state !== 'title' && state !== '
 function followLink() { const code = /^#race=([a-z]{4})$/i.exec(location.hash)?.[1]; if (!code || (state !== 'title' && state !== 'over')) return; history.replaceState(null, '', location.pathname); if (today) { today = null; ui.state('title'); } sheets.race('menu', 'Your friend is waiting!', 'Press Join when you are ready to race.'); document.getElementById('rcode').value = code.toUpperCase(); }
 addEventListener('hashchange', followLink);
 
-const score = () => Math.floor(Math.max(0, player.far, player.x)) + player.cheese * 10;
+const score = () => Math.floor(Math.max(0, Math.max(player.far, player.x) - (visit?.from ?? 0))) + player.cheese * 10;
 
 // Cheese fever. Cheese, tricks and close calls fill the meter. When it is full, all cheese comes flying for a while.
 const FEVER = 14, FEVER_TIME = 8, TRICKS = [['flip', 'BACKFLIP!'], ['front', 'FRONT FLIP!'], ['twist', 'TWISTER!'], ['super', 'SUPER MOUSE!'], ['hand', 'HANDSTAND!'], ['wheel', 'CARTWHEEL!']], WOW = ['#ff7a3c', '#ff5f8f', '#4fb8ff', '#5fcf5a', '#b07bff', '#ffb52e'];
@@ -301,7 +309,7 @@ function press() {
   sound.start();
   if (state === 'play' && player.den) { player.den.fire(shootAt()); player.den.holding = true; return; }
   if (state === 'title' || state === 'shop') { newRun(true); return; }
-  if (state === 'dead' || state === 'over') { if (time - endTime > 0.45) { newRun(true); cam.x = player.x + 3; } return; }
+  if (state === 'dead' || state === 'over') { if (time - endTime > 0.45) { newRun(true, null, false, !!visit); if (!visit) cam.x = player.x + 3; } return; }
   doTrick(); holding = true; charge = 0;
 }
 function release() {
@@ -328,15 +336,15 @@ function die(kind) {
   if (race) { race.falls++; sound.playing = true; if (kind === 'swing') lastDeath = kind = 'fall'; tumble(kind); return; }
   ui.tip(''); lastWhy = kind; if (kind === 'swing') lastDeath = kind = 'fall';
   tumble(kind);
-  const s = score(); if (s > best) { best = s; store.set('best', best); }
+  const s = score(); if (!visit && s > best) { best = s; store.set('best', best); }
   shop.earn(player.cheese); dayBest = record.best; if (today) recordDaily(s);
 }
 let dayBest = 0, lastWhy = '';
 function showOver() {
   state = 'over'; const s = score(), rank = document.getElementById('rank'), mine = level;
-  rank.hidden = !!online.me || s < 100; rank.textContent = 'Make an account to get on the leaderboard'; rank.onclick = () => openAccount('join');
-  online.endRun(Math.floor(Math.max(0, player.far, player.x)), player.cheese, level.picked).then((r) => { if (!r?.rank || level !== mine || state !== 'over') return; rank.hidden = false; rank.textContent = r.day ? `You\u2019re number ${r.rank} today` : `You\u2019re number ${r.rank} in the world`; rank.onclick = () => openBoard(r.day ? 'today' : 'best'); });
-  const top = s > bestAtStart && bestAtStart > 0, [title, tip] = WHY[lastWhy]; let detail = top ? 'New best score!' : tip;
+  rank.hidden = !!online.me || !!visit || s < 100; rank.textContent = 'Make an account to get on the leaderboard'; rank.onclick = () => openAccount('join');
+  if (!visit) online.endRun(Math.floor(Math.max(0, player.far, player.x)), player.cheese, level.picked).then((r) => { if (!r?.rank || level !== mine || state !== 'over') return; rank.hidden = false; rank.textContent = r.day ? `You\u2019re number ${r.rank} today` : `You\u2019re number ${r.rank} in the world`; rank.onclick = () => openBoard(r.day ? 'today' : 'best'); });
+  const top = !visit && s > bestAtStart && bestAtStart > 0, [title, tip] = WHY[lastWhy]; let detail = top ? 'New best score!' : tip;
   if (today) { ui.text('oday', `Daily challenge, ${today.label}`); detail = bonus ? `You beat today\u2019s goal! +${bonus} bonus cheese.` : !record.won ? `${today.goal - s} more to beat today\u2019s goal.` : s > dayBest ? 'Your best score today!' : `Your best today is ${record.best}.`; }
   ui.over({ title, score: s, detail, earned: player.cheese + bonus }); show('over'); sound.play(top || bonus ? 'best' : 'over');
 }
@@ -373,6 +381,8 @@ addEventListener('contextmenu', (e) => { if (!e.target.closest?.('input')) e.pre
 function toggleMute() { sound.start(); sound.setMuted(!sound.muted); store.set('muted', sound.muted); ui.muted(sound.muted); }
 for (const b of document.querySelectorAll('[data-shop]')) b.addEventListener('click', openShop);
 for (const b of document.querySelectorAll('[data-daily]')) b.addEventListener('click', openDaily);
+for (const b of document.querySelectorAll('[data-cats]')) b.addEventListener('click', (e) => { e.currentTarget.blur(); openKingdom(); });
+document.getElementById('normal').addEventListener('click', () => { if (state !== 'over') return; newRun(true); cam.x = player.x + 3; });
 for (const b of document.querySelectorAll('[data-race]')) b.addEventListener('click', openRace);
 for (const b of document.querySelectorAll('[data-board]')) b.addEventListener('click', () => openBoard());
 document.getElementById('me').addEventListener('click', () => openAccount());
@@ -562,5 +572,5 @@ function nameTag() {
 function moveCameraAfterSky(real) { sky.update(real, time, camera, kingdom.on ? { x: player.x + 6, y: player.y, z: 0, yaw: 0 } : mountain.on ? { x: player.x, y: player.y, z: player.z, yaw: mountain.road.turn(player.x + 4) } : player.alive ? player : { x: player.x, y: cam.y }, renderer.domElement.height * 1.55); moveCamera(real); }
 
 ui.muted(sound.muted); online.hooks.changed(); newRun(false); woolly(); online.begin(); if (location.hash === '#daily') openDaily(); followLink(); idle(warmUp); cam.x = player.x - (innerWidth > innerHeight ? 2.15 : 0);
-if (location.hash === '#debug') window.cheeseRoller = { juice, warm, doTrick, leap, closeCall, get fever() { return fever; }, get heat() { return heat; }, get trick() { return trick; }, camera, kingdom, point, denEvent, get world() { return world; }, mountain, turn, paintRoad,  get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, shop, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, cam, setLand, over: () => { die('trap'); endTime -= 9; showOver(); }, jobs, get time() { return runTime; }, get race() { return race; }, get rival() { return rival; }, online, sheets, raceBrie, backOn, set clock(f) { now = f; }, picker, goTo, get sent() { return sent; }, get after() { return after; }, get scout() { return scout; }, get home() { return home; }, set home(n) { home = n; newRun(false); }, get today() { return today; }, get record() { return record; }, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
+if (location.hash === '#debug') window.cheeseRoller = { openKingdom, get visit() { return visit; }, get best() { return best; }, get wallet() { return shop.wallet; }, juice, warm, doTrick, leap, closeCall, get fever() { return fever; }, get heat() { return heat; }, get trick() { return trick; }, camera, kingdom, point, denEvent, get world() { return world; }, mountain, turn, paintRoad,  get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, shop, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, cam, setLand, over: () => { die('trap'); endTime -= 9; showOver(); }, jobs, get time() { return runTime; }, get race() { return race; }, get rival() { return rival; }, online, sheets, raceBrie, backOn, set clock(f) { now = f; }, picker, goTo, get sent() { return sent; }, get after() { return after; }, get scout() { return scout; }, get home() { return home; }, set home(n) { home = n; newRun(false); }, get today() { return today; }, get record() { return record; }, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
 requestAnimationFrame(frame);

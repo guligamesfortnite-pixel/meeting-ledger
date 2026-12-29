@@ -44,6 +44,7 @@
     <div class="row"><button class="go" id="play" data-roll="1"><kbd>Space</kbd><span class="k">to roll</span><span class="t">Tap to roll</span></button>
     <button class="go duel" data-race="1">Race</button>
     <button class="go day" data-daily="1">Daily challenge</button>
+    <button class="go cats" data-cats="1"><svg viewBox="0 0 32 28" aria-hidden="true"><path d="M4 2 L12 7 Q16 6 20 7 L28 2 Q31 13 28 19 Q24 27 16 27 Q8 27 4 19 Q1 13 4 2 Z" fill="#8d62e0"/><ellipse cx="10.5" cy="15" rx="3.6" ry="4" fill="#9dff4a"/><ellipse cx="21.5" cy="15" rx="3.6" ry="4" fill="#9dff4a"/><path d="M10.5 11.6 V18.4 M21.5 11.6 V18.4" stroke="#1b0d38" stroke-width="1.8" stroke-linecap="round"/><path d="M14.4 20 H17.6 L16 22 Z" fill="#ff9ac0"/></svg>Cats’ Kingdom</button>
     <button class="go alt" data-shop="1">Item shop</button>
     <button class="go plain" data-board="1">Leaderboard</button>
     <button class="go plain" data-story="1">Story<b id="snew" hidden></b></button></div>
@@ -52,7 +53,7 @@
 
 <div id="over" class="screen">
   <div class="card">
-    <h3 class="if-day" id="oday"></h3><h2 id="why">Oh, crumbs!</h2>
+    <h3 class="if-day" id="oday"></h3><h3 class="if-visit">Cats’ Kingdom, just for fun</h3><h2 id="why">Oh, crumbs!</h2>
     <div class="final" id="final">0</div>
     <p id="detail"></p>
     <button id="rank" class="textlink" hidden></button>
@@ -63,6 +64,7 @@
     <button class="go day if-day" id="share">Copy my score</button>
     <button class="go alt" data-shop="1">Item shop</button>
     <button class="go plain if-day" id="free">Free roll</button>
+    <button class="go plain if-visit" id="normal">Normal roll</button>
     <button class="go plain" id="ostory" data-story="1" hidden>Read new page</button></div>
   </div>
 </div>
