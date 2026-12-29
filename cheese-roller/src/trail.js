@@ -66,6 +66,11 @@ export class Trail {
   }
 
   setSkin(skin) { this.spec = skin.trail; this.due = skin.trail.bits.map(() => 0); }
+  // Throws a handful of the cheese's own bits about, where melted cheese lands.
+  burst(x, y, z, n, wide = 1) {
+    const { bits } = this.spec; for (let i = 0; i < n; i++) { const b = bits[i % bits.length], a = rand(0, 6.28), v = rand(0.8, 3.2) * wide, p = this.p[this.next]; this.next = (this.next + 1) % N;
+      Object.assign(p, { b, x: x + rand(-0.2, 0.2), y: y + rand(-0.2, 0.3), z: z + Math.cos(a) * 0.3 * wide, vx: -rand(0, 2), vy: rand(0.8, 3.4), vz: Math.cos(a) * v, g: Math.max(b.g ?? 0, 1.5), life: rand(0.6, 1.1), size: b.size * rand(1, 1.5), rot: rand(-0.6, 0.6), spin: rand(-1, 1) * 5, k: rand(0, 6) }); p.max = p.life; }
+  }
   cut() { this.path.length = 0; }
   clear() { this.path.length = 0; this.power = 0; for (const p of this.p) p.life = 0; }
   shift(dx) { for (const q of this.path) q.x += dx; for (const p of this.p) p.x += dx; }
@@ -82,12 +87,12 @@ export class Trail {
       for (; this.due[i] > 1; this.due[i]--) {
         const a = rand(2.3, 4.3), r = R * rand(0.55, 1); const p = this.p[this.next]; this.next = (this.next + 1) % N;
         // Seen from behind, the smell stays low and to both sides, so the mouse is never hidden.
-        Object.assign(p, { b, x: x + Math.cos(a) * r - (wide ? 0.7 : 0), y: wide ? y - rand(0.2, 0.75) : y + Math.sin(a) * r + 0.15, z: z0 + (wide ? (Math.random() < 0.5 ? -1 : 1) * rand(0.35, 1.15) : rand(-0.6, 0.75)), vx: speed * rand(0.12, 0.4), vy: (b.up ?? 1) * rand(0.5, 1.15) * (wide ? 0.45 : 1), g: b.g ?? 0, life: (b.life ?? 1.15) * rand(0.8, 1.25), size: b.size * rand(0.8, 1.2), rot: rand(-0.6, 0.6), spin: rand(-1, 1) * (b.spin ?? (b.g ? 5 : 0.6)), k: rand(0, 6) }); p.max = p.life;
+        Object.assign(p, { b, x: x + Math.cos(a) * r - (wide ? 0.7 : 0), y: wide ? y - rand(0.2, 0.75) : y + Math.sin(a) * r + 0.15, z: z0 + (wide ? (Math.random() < 0.5 ? -1 : 1) * rand(0.35, 1.15) : rand(-0.6, 0.75)), vz: 0, vx: speed * rand(0.12, 0.4), vy: (b.up ?? 1) * rand(0.5, 1.15) * (wide ? 0.45 : 1), g: b.g ?? 0, life: (b.life ?? 1.15) * rand(0.8, 1.25), size: b.size * rand(0.8, 1.2), rot: rand(-0.6, 0.6), spin: rand(-1, 1) * (b.spin ?? (b.g ? 5 : 0.6)), k: rand(0, 6) }); p.max = p.life;
       }
     });
     for (let i = 0; i < N; i++) {
       const p = this.p[i]; if (p.life <= 0) { this.info.array[i * 4] = 0; continue; }
-      const b = p.b, c = b.c ?? [1, 1, 1]; p.life -= dt; p.vy -= p.g * dt; p.vx *= Math.exp(-dt * 1.5); p.rot += p.spin * dt;
+      const b = p.b, c = b.c ?? [1, 1, 1]; p.life -= dt; p.vy -= p.g * dt; p.vx *= Math.exp(-dt * 1.5); if (p.vz) p.z += p.vz * dt; p.rot += p.spin * dt;
       p.x += (p.vx + (b.wiggle ? Math.sin(t * 7 + p.k) * b.wiggle * 0.3 : 0)) * dt; p.y += (p.vy + (b.wiggle ? Math.cos(t * 9 + p.k * 2) * b.wiggle * 0.35 : 0)) * dt;
       const f = Math.max(0, p.life / p.max), pop = Math.min(1, (1 - f) * 9 + 0.15);
       this.pos.setXYZ(i, p.x, p.y, p.z); this.tint.setXYZW(i, c[0], c[1], c[2], (b.a ?? 1) * Math.min(1, f * 2.6)); this.info.setXYZW(i, p.life > 0 ? p.size * pop * (1 + (b.grow ?? 0) * (1 - f)) * 1.25 : 0, CELLS.indexOf(b.cell), p.rot, b.glow ?? 0);

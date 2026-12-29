@@ -4,7 +4,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { FXAAPass } from 'three/addons/postprocessing/FXAAPass.js';
-import { Level, newPlayer, step, jump, steer, canJump, comeBack, clamp, lerp, R, FINISH, FORK_LEN, START_SPEED, chargeTime, speedAt, forkPoint, flyPoint } from './logic.js';
+import { Level, newPlayer, step, jump, steer, canJump, KINGDOM, comeBack, clamp, lerp, R, FINISH, FORK_LEN, START_SPEED, chargeTime, speedAt, forkPoint, flyPoint } from './logic.js';
 import { build } from './parts.js';
 import { World, makeMaterials } from './world.js';
 import { Character } from './character.js';
@@ -23,6 +23,8 @@ import { Online } from './online.js';
 import { BRIE, Brie, LEAD, Line, Rival, pickRun } from './race.js';
 import { Sheets, clock } from './sheets.js';
 import { LANDS } from './lands.js';
+import { Kingdom } from './kingdom.js';
+import { SHOTS } from './den.js';
 import { Mountain } from './mountain.js';
 import { challenge, timeLeft } from './daily.js';
 import { thumbnail } from './thumbs.js';
@@ -52,7 +54,7 @@ for (const o of scene.children.slice(course)) o.traverse((c) => { if (!c.isLight
 sky.onThunder = () => sound.play('thunder');
 scene.add(hero.root); hero.root.rotation.order = 'YXZ';
 const mountain = new Mountain(scene, mats, world);
-const trail = new Trail(scene);
+const trail = new Trail(scene), kingdom = new Kingdom(scene, mats, world, trail, dust);
 function wear(kind, item) {
   if (kind === 'sweater') { hero.setSweater(item); return; }
   hero.setCheese(item); trail.setSkin(item); dust.crumbs = item.crumb;
@@ -108,13 +110,13 @@ function moveHome() {
 // Which world should be painted next: the one that was just picked, the one behind the next portal, or the one the next run begins in.
 function wanted() {
   const g = level.gates.find((o) => o.ex > player.x);
-  for (const w of [sent?.g.road?.to ?? sent?.g.to, g?.look, g?.road ? g.road.to : g?.to, home, after]) { const i = jobs.findIndex((o) => o.w === w); if (i >= 0) return i; }
+  for (const w of [sent?.g.road?.to ?? sent?.g.to, g?.kind === 'bait' && !player.den ? KINGDOM : -1, g?.look, g?.road ? g.road.to : g?.to, home, after]) { const i = jobs.findIndex((o) => o.w === w); if (i >= 0) return i; }
   return 0;
 }
 
 // Which world we are in. Changing it swaps the sky, the hills and the key of the music.
 let hinted = null;
-function setLand(n, road = null) { const L = LANDS[n]; if (road) mountain.show(road); else mountain.hide(); world.flat.visible = !road; world.hill.visible = !!road; cam.hill = 0; sky.setLand(n); world.wonders.setLand(n); sound.key = L.key; return L; }
+function setLand(n, road = null) { const L = LANDS[n]; if (road) mountain.show(road); else mountain.hide(); const den = n === KINGDOM; if (den) kingdom.show(player.x, SHOTS[shop.on.cheese], LANDS[player.ride.gate.to].glow); else kingdom.hide(); document.body.classList.toggle('den', den); trail.points.material.depthTest = !den; if (!den) ui.tip(''); world.flat.visible = !road && !den; world.hill.visible = !!road; cam.hill = 0; sky.setLand(n); world.wonders.setLand(n); sound.key = L.key; return L; }
 // The other worlds are painted while the start screen waits, so nothing stutters later.
 // Everything a world needs is made while nobody is waiting for it, the next world on the course first.
 const jobs = LANDS.slice(1).filter((L) => !L.look.hill).flatMap((_, i) => {
@@ -123,6 +125,7 @@ const jobs = LANDS.slice(1).filter((L) => !L.look.hill).flatMap((_, i) => {
     () => { g.add(world.platform({ type: 'plat', x0: 0, x1: 9, top: 0, w }), world.gate({ kind: i % 2 ? 'swing' : 'ramp', land: i + 2, w, to: (w + 1) % LANDS.length, top: 0, x0: 0, x1: 9, hx: 0, hy: 0, py: 0, sx: 0, sy: 0, ex: 1, ey: 0, vy: 1 })); return ready(g); },
     () => { const s = world.wonders.sets[w]; if (s) { ready(s.root); ready(sky.ground); } }].map((run) => ({ w, run }));
 });
+for (let i = kingdom.todo.length; i >= 0; i--) jobs.push({ w: KINGDOM, run: () => { if (kingdom.todo.length) kingdom.work(); else if (!kingdom.on) { kingdom.root.visible = true; renderer.setRenderTarget(composer.renderTarget1); renderer.compileAsync(kingdom.root, camera, scene); renderer.setRenderTarget(null); kingdom.root.visible = false; } } });
 const idle = window.requestIdleCallback ? (f) => requestIdleCallback(f, { timeout: 1500 }) : (f) => setTimeout(f, 120);
 // The mountain on this course is built early too. A second copy of the course runs ahead to find it.
 let scout = null;
@@ -139,9 +142,9 @@ function newRun(playing, match = null, daily = false) {
   if (state !== 'title' && state !== 'shop') moveHome(); dropPick(); const from = match || daily || playing && today ? 0 : home;
   if (race && !match) endRace(); race = match; sheets.close(true);
   if (!playing || state !== 'title') sky.scatter();   // new hills for every run
-  book.close(); pageT = 0; soften(from); vision.burst = 0; hinted = null;
+  book.close(); pageT = 0; player && (player.den = null); soften(from); vision.burst = 0; hinted = null;
   bonus = 0; if (!playing) today = null; else if (today) { today = challenge(); loadRecord(); ui.text('goal', String(today.goal)); }
-  const seed = race ? race.seed : today ? today.seed : (Math.random() * 2 ** 31) | 0; level = new Level(seed, false, race ? FINISH : 0, from); level.home = from; level.ask = playing && !race; if (!match) try { localStorage.setItem('cheeseRoller.home', home); } catch { /* private window */ } scout = race ? null : seed; if (playing && !race) online.startRun(seed, today?.day); player = newPlayer(); player.ground = level.solids[0];
+  const seed = race ? race.seed : today ? today.seed : (Math.random() * 2 ** 31) | 0; level = new Level(seed, false, race ? FINISH : 0, from); level.home = from; level.ask = level.fight = playing && !race; level.cheeseOn = shop.on.cheese; if (!match) try { localStorage.setItem('cheeseRoller.home', home); } catch { /* private window */ } scout = race ? null : seed; if (playing && !race) online.startRun(seed, today?.day); player = newPlayer(); player.ground = level.solids[0];
   shop.close(); trail.clear(); hero.lookY = -0.72; faster = 1; runTime = 0; charge = 0; buffered = null; holding = false; timeScale = 1; streak = 0; bestAtStart = best;
   world.setLevel(level); world.sync(); hero.reset(); sound.playing = playing;
   state = playing ? 'play' : 'title'; show(state); if (today) ui.toast(`Daily goal: ${today.goal}`); cam.y = 0;
@@ -233,17 +236,38 @@ addEventListener('hashchange', followLink);
 
 const score = () => Math.floor(Math.max(0, player.far, player.x)) + player.cheese * 10;
 
+// In the Cats' Kingdom. The mouse pointer or a finger says where to shoot; the space bar goes for the nearest cat.
+const point = { x: 0, y: 0, on: false };
+const touchy = () => matchMedia('(pointer: coarse)').matches;
+function aimAt(e) { point.x = e.clientX; point.y = e.clientY; point.on = true; }
+function shootAt() { return point.on ? kingdom.pick(point.x, point.y, camera, player.den) : null; }
+function denEvent(e) {
+  const what = e.what, X = kingdom.ox;
+  if (what === 'enter') { holding = false; charge = 0; buffered = null; point.on = false; trail.clear(); setLand(KINGDOM); cam.den = 0; vision.color('#1b0d38'); vision.burst = 0; vision.veil = 1; player.lane = 0; ui.toast('The Cats\u2019 Kingdom!'); sound.play('meow', 0.5); sound.play('warp'); book.find('w17'); book.find('cat'); ui.tip(touchy() ? 'Tap the cats to melt them. Swipe to dodge.' : 'Click the cats to melt them. Dodge with the arrow keys.'); return; }
+  if (state !== 'play') return; kingdom.hear(e);
+  if (what === 'wave') { if (e.n) { ui.toast('More cats!'); ui.tip(''); } else ui.toast(SHOTS[level.cheeseOn].say); sound.play('meow', 1); }
+  if (what === 'king') { ui.toast('The Cat King!'); ui.tip(''); sound.play('meow', 0.42); shake = 0.4; }
+  if (what === 'shoot') { sound.play('shoot'); hero.impulse(-1.5); }
+  if (what === 'splat') { sound.play('splat', e.cat ? 1 : 0); }
+  if (what === 'beaten') { const c = e.cat; sound.play('pop'); sound.play('meow', c.kind === 'king' ? 0.4 : c.kind === 'knight' ? 0.75 : 1.2); if (!c.called) { streak++; ui.pop(); } if (c.kind === 'king') { shake = 0.7; timeScale = 0.35; } }
+  if (what === 'throw') sound.play('throw'); if (what === 'call') sound.play('meow', 0.6); if (what === 'warn') sound.play('spit'); if (what === 'shield') sound.play('clang'); if (what === 'heal') { sound.play('good'); dust.power(player.x, player.y + 0.6, true); }
+  if (what === 'slam') { sound.play('slam'); shake = 0.6; for (const l of e.lanes) { dust.z = l * 2.3; dust.dust(X + 0.3, 0, 1, 0, [0.7, 0.6, 0.95]); } dust.z = player.z; }
+  if (what === 'hurt') { sound.play('bonk'); hero.impulse(-7); shake = 0.5; dust.burst(player.x + 0.4, player.y); ui.toast({ scratch: 'Scratched!', yarn: 'Yarn!', slam: 'Squashed!' }[e.why]); }
+  if (what === 'won') { ui.toast('You beat the cats!'); ui.tip(''); sound.play('best'); hero.impulse(6); player.den.holding = false; }
+}
 // On a mountain road: arrow keys, A and D, or a swipe.
 function turn(d) { if (state !== 'play' || !steer(player, d)) return; hero.impulse(1.6); if (sound.ctx) sound.hiss(sound.ctx.currentTime, 0.16, 700, 0.1, 'bandpass', sound.fx, 1900); }
 let swipe = null;
 function press() {
   if (book.isOpen || sheets.id || picker.isOpen || race && (race.time || now() < race.t0)) return;
   sound.start();
+  if (state === 'play' && player.den) { player.den.fire(shootAt()); player.den.holding = true; return; }
   if (state === 'title' || state === 'shop') { newRun(true); return; }
   if (state === 'dead' || state === 'over') { if (time - endTime > 0.45) { newRun(true); cam.x = player.x + 3; } return; }
   holding = true; charge = 0;
 }
 function release() {
+  if (player.den) player.den.holding = false;
   if (!holding) return; holding = false;
   if (state !== 'play') return;
   if (canJump(player)) doJump(charge); else buffered = { c: charge, t: 0.16 };
@@ -253,7 +277,7 @@ function doJump(c) {
 }
 const tint = () => { const h = sky.pal.hs, k = 0.55 + sky.pal.hI * 0.35; return [k * (0.55 + h.r * 0.5), k * (0.5 + h.g * 0.45), k * (0.42 + h.b * 0.45)]; };
 
-const WHY = { trap: ['Snap!', 'The mousetrap got you.'], crate: ['Bonk!', 'That crate was solid.'], rock: ['Bonk!', 'That rock was not going to move.'], boulder: ['Rolled over!', 'Change lanes before the boulder comes.'], snowman: ['Brrr!', 'The snowman says sorry.'], tree: ['Bonk!', 'Trees don\u2019t step aside.'], walker: ['Oops!', 'Go around the penguins.'], log: ['Tripped!', 'Hop over the logs.'], fence: ['Tripped!', 'Hop over the fences.'], fork: ['Forked!', 'Stay low when the fork swings by.'], plat: ['Bonk!', 'Let go just before the edge.'], mover: ['Bonk!', 'Let go just before the edge.'], swing: ['So close!', 'Jump at the end to land on the swing.'], fall: ['Whoops!', 'A long way down, into soft clouds.'] };
+const WHY = { scratch: ['Scratched!', 'Melt the cats before they reach you.'], yarn: ['Knocked over!', 'Change lanes when yarn comes rolling.'], slam: ['Squashed!', 'Leave the red paw print, quickly.'], trap: ['Snap!', 'The mousetrap got you.'], crate: ['Bonk!', 'That crate was solid.'], rock: ['Bonk!', 'That rock was not going to move.'], boulder: ['Rolled over!', 'Change lanes before the boulder comes.'], snowman: ['Brrr!', 'The snowman says sorry.'], tree: ['Bonk!', 'Trees don\u2019t step aside.'], walker: ['Oops!', 'Go around the penguins.'], log: ['Tripped!', 'Hop over the logs.'], fence: ['Tripped!', 'Hop over the fences.'], fork: ['Forked!', 'Stay low when the fork swings by.'], plat: ['Bonk!', 'Let go just before the edge.'], mover: ['Bonk!', 'Let go just before the edge.'], swing: ['So close!', 'Jump at the end to land on the swing.'], fall: ['Whoops!', 'A long way down, into soft clouds.'] };
 function tumble(kind) {
   if (kind === 'fall') sound.play('whee');
   else { hero.startTumble(); hero.impulse(-5); timeScale = 0.25; shake = 0.5; dust.burst(player.x + 0.6, player.y); sound.play(kind === 'trap' ? 'snap' : kind === 'fork' ? 'clang' : 'bonk'); }
@@ -264,7 +288,7 @@ function die(kind) {
   if (kind === 'fall') { const g = level.gates.find((o) => o.kind === 'swing' && player.x > o.x0 - 1 && player.x < o.hx + 14); if (g) kind = 'swing'; }
   if (kind === 'trap' || kind === 'fork') book.find('cat');
   if (race) { race.falls++; sound.playing = true; if (kind === 'swing') lastDeath = kind = 'fall'; tumble(kind); return; }
-  lastWhy = kind; if (kind === 'swing') lastDeath = kind = 'fall';
+  ui.tip(''); lastWhy = kind; if (kind === 'swing') lastDeath = kind = 'fall';
   tumble(kind);
   const s = score(); if (s > best) { best = s; store.set('best', best); }
   shop.earn(player.cheese); dayBest = record.best; if (today) recordDaily(s);
@@ -293,7 +317,7 @@ addEventListener('keydown', (e) => {
   if (picker.isOpen && !e.ctrlKey && !e.metaKey && !e.altKey && (e.repeat ? /^(Space|Enter)$/.test(e.code) : picker.key(e.code))) { e.preventDefault(); return; }
   if (e.code === 'Escape' && race) { newRun(false); return; }
   if (e.code === 'Escape' && (state === 'shop' || (state === 'title' && today))) { newRun(false); return; }
-  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(); }
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) { point.on = false; press(); } }
   else if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
   else if (/^(Digit|Numpad)[0-6]$/.test(e.code)) weather.force(Number(e.code.at(-1)));
   else if (e.code === 'ArrowLeft' || e.code === 'KeyA') turn(-1);
@@ -301,11 +325,11 @@ addEventListener('keydown', (e) => {
   else if (e.code === 'KeyM') toggleMute();
 });
 addEventListener('keyup', (e) => { if (e.code === 'Space' && !onButton()) { e.preventDefault(); release(); } });
-addEventListener('pointerdown', (e) => { if ((e.target.closest('button, .panel, #pick, #daily, #story, .sheetbox') && !e.target.closest('[data-roll]')) || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); swipe = { id: e.pointerId, x: e.clientX }; press(); });
+addEventListener('pointerdown', (e) => { if ((e.target.closest('button, .panel, #pick, #daily, #story, .sheetbox') && !e.target.closest('[data-roll]')) || (e.pointerType === 'mouse' && e.button)) return; e.preventDefault(); swipe = { id: e.pointerId, x: e.clientX, type: e.pointerType }; aimAt(e); press(); });
 // A swipe steers and is never a jump. It ends when the finger or button lets go.
-addEventListener('pointermove', (e) => { if (!swipe || e.pointerId !== swipe.id || !player.road || state !== 'play') return; const d = e.clientX - swipe.x; if (Math.abs(d) < 26) return; swipe.x = e.clientX; holding = false; charge = 0; turn(Math.sign(d)); });
+addEventListener('pointermove', (e) => { if (player.den && e.pointerType === 'mouse') { aimAt(e); return; } if (!swipe || e.pointerId !== swipe.id || !(player.road || player.den) || state !== 'play') return; const d = e.clientX - swipe.x; if (Math.abs(d) < 26) return; swipe.x = e.clientX; holding = false; charge = 0; if (player.den) player.den.holding = false; turn(Math.sign(d)); });
 for (const n of ['pointerup', 'pointercancel']) addEventListener(n, (e) => { if (swipe?.id === e.pointerId) swipe = null; release(e); });
-addEventListener('blur', () => { swipe = null; holding = false; charge = 0; });
+addEventListener('blur', () => { if (player.den) player.den.holding = false; swipe = null; holding = false; charge = 0; });
 addEventListener('contextmenu', (e) => { if (!e.target.closest?.('input')) e.preventDefault(); });
 function toggleMute() { sound.start(); sound.setMuted(!sound.muted); store.set('muted', sound.muted); ui.muted(sound.muted); }
 for (const b of document.querySelectorAll('[data-shop]')) b.addEventListener('click', openShop);
@@ -370,9 +394,9 @@ function moveCamera(dt) {
   look.set(cam.x + sx, cam.y + lerp(lerp(1.72, 2.5, portrait) - cam.shop * portrait * 3.7, lerp(2.15, 1.2, portrait), cam.zoom) + sy, 0); camera.lookAt(look); vision.tilt(camera);
   // The world cards cover the lower part of the screen, so the swing moves up while they are open.
   cam.pick = (cam.pick ?? 0) + ((picker.isOpen ? 1 : 0) - (cam.pick ?? 0)) * (1 - Math.exp(-dt * 5)); const cover = cam.pick * picker.cover; if (cover > 0.002) { camera.position.z += cover * 9; camera.setViewOffset(innerWidth, innerHeight, 0, innerHeight * cover * 0.56, innerWidth, innerHeight); } else if (camera.view) camera.clearViewOffset();
-  if (mountain.on) hillCamera(dt);
+  if (mountain.on) hillCamera(dt); if (kingdom.on) denCamera(dt);
   const { near: n, far: f } = camera; sky.u.uBeamZ.value = (f + n) / (f - n) - 2 * f * n / ((f - n) * (z + 1.7));
-  if (!mountain.on) { scene.fog.near += z - 18.5; scene.fog.far += z - 18.5; }
+  if (!mountain.on && !kingdom.on) { scene.fog.near += z - 18.5; scene.fog.far += z - 18.5; }
 }
 // On a mountain the camera swings round while the mouse is still in the air, then follows from behind.
 const from3 = new THREE.Vector3(), to3 = new THREE.Vector3();
@@ -383,6 +407,13 @@ function hillCamera(dt) {
   to3.set(x - back, cam.hy + (r.down ? 5.5 : 4) + tall * 1.2, cam.hz); from3.copy(camera.position).lerp(to3, e); camera.position.copy(from3);
   to3.set(x + 9, cam.hy + (r.height(x + 9) - r.height(x)) + (r.down ? 0.6 : 0.5), lerp(r.centre(x + 9), cam.hz, 0.45)); look.lerp(to3, e); if (e < 1) look.lerp(to3.set(x, player.y, player.z), 3.4 * e * (1 - e)); camera.position.y += Math.cos(time * 57) * shake * 0.3; camera.up.set(0, 1, 0); camera.lookAt(look);
   camera.fov = lerp(camera.fov, lerp(58, 74, tall) + (player.vx - START_SPEED) * 0.7 + (rush - 1) * 14, e); camera.updateProjectionMatrix(); camera.rotateZ(clamp((player.lane * 2.3 - player.side) * -0.012, -0.03, 0.03)); vision.tilt(camera);
+}
+
+// In the Cats' Kingdom it stands behind the mouse, so the whole courtyard is in view.
+function denCamera(dt) {
+  const tall = clamp((1.15 - camera.aspect) / 0.6, 0, 1), k = 1 - Math.exp(-dt * 7), x = player.x, close = 1 - Math.min(1, cam.den = (cam.den ?? 0) + dt / 1.6), e = close * close * close; cam.dz = lerp(cam.dz ?? 0, player.z, k);
+  camera.position.set(x - lerp(8.4, 9.6, tall) + e * 5, lerp(6.1, 7.6, tall) + e * 5 + Math.cos(time * 57) * shake * 0.3, cam.dz * 0.62 + Math.sin(time * 71) * shake * 0.25 + e * 6);
+  look.set(x + 9.5, lerp(1.25, 0.5, tall) + e * 2, cam.dz * 0.42); camera.up.set(0, 1, 0); camera.lookAt(look); camera.fov = lerp(52, 69, tall); camera.updateProjectionMatrix();
 }
 
 let last = performance.now(), clockT = 0, splashT = 0;
@@ -396,14 +427,15 @@ function frame(now) {
 }
 function tick(real) {
   timeScale += (1 - timeScale) * Math.min(1, real * 2.2); time += real;
-  for (const k of Object.keys(player.fx)) if (state === 'play' && !picker.isOpen && !sent && (player.fx[k] -= real * timeScale) <= 0) { delete player.fx[k]; sound.play('fade'); }
-  rush += ((player.fx.fast > 0 ? 1.4 : player.fx.slow > 0 ? 0.65 : 1) - rush) * Math.min(1, real * 5);
-  const dt = real * timeScale * (state === 'play' ? rush : 1); vision.update(real, mountain.on ? { ...player.fx, triple: 0 } : player.fx); world.hide += ((player.fx.vanish > 0 ? 1 : 0) - world.hide) * Math.min(1, real * 9); ui.powers(player.fx);
+  for (const k of Object.keys(player.fx)) if (state === 'play' && !picker.isOpen && !sent && !player.den && (player.fx[k] -= real * timeScale) <= 0) { delete player.fx[k]; sound.play('fade'); }
+  rush += ((player.den ? 1 : player.fx.fast > 0 ? 1.4 : player.fx.slow > 0 ? 0.65 : 1) - rush) * Math.min(1, real * 5);
+  const dt = real * timeScale * (state === 'play' ? rush : 1); vision.update(real, player.den ? {} : mountain.on ? { ...player.fx, triple: 0 } : player.fx); world.hide += ((player.fx.vanish > 0 ? 1 : 0) - world.hide) * Math.min(1, real * 9); ui.powers(player.fx);
   if (holding && state === 'play') charge = Math.min(1, charge + dt / chargeTime(player.x));
 
   if (state === 'play' && pageT > 0 && !(player.ride && !player.ride.through) && (pageT -= real) <= 0) { ui.toast('New story page!'); sound.play('good'); }
   if (sent) sendOff(real);
   if (state === 'play') {
+    if (player.den && point.on) player.den.aim = shootAt();
     const n = race && now() < race.t0 ? 0 : Math.max(1, Math.ceil(dt * 100)), events = [];
     for (let i = 0; i < n && player.alive; i++) {
       runTime += dt / n; level.update(runTime); step(player, level, dt / n, events);
@@ -416,18 +448,21 @@ function tick(real) {
       if (e.type === 'power') givePower(e.kind, e.x, e.y);
       if (e.type === 'crash') die(e.kind);
       if (e.type === 'ramp' || e.type === 'grab') { holding = false; charge = 0; buffered = null; sound.play(e.type); hero.impulse(-3); if (e.type === 'grab') { if (player.ride.gate.open) askWorld(player.ride.gate); else ui.toast('Hold on tight!'); book.find('stars'); } }
+      if (e.type === 'den') denEvent(e);
+      if (e.type === 'paw') { holding = false; charge = 0; buffered = null; sound.play('spit'); sound.play('ramp'); hero.impulse(-5); shake = 0.3; ui.toast('It\u2019s a trap!'); }
       if (e.type === 'launch') { sound.play('launch'); hero.impulse(6); shake = 0.35; dust.power(player.x, player.y - 0.4, true); ui.toast('Wheeee!'); }
       if (e.type === 'kick') { holding = false; charge = 0; buffered = null; sound.play('launch'); hero.impulse(6); shake = 0.25; dust.power(player.x, player.y - 0.4, true); ui.toast('Wheeee!'); }
-      if (e.type === 'world') { const L = setLand(e.w, e.cave ? null : player.ride?.gate.road); if (e.cave) { trail.clear(); cam.x = player.x + 4; cam.y = cam.ground = 0; cam.wide = 0; vision.color(L.glow); } vision.burst = 0; vision.veil = 1; sound.play('warp'); ui.toast(`World ${e.land + 1}: ${L.name}`); book.find(`w${e.w}`); }
+      if (e.type === 'world') { const out = kingdom.on, L = setLand(e.w, e.cave ? null : player.ride?.gate.road); if (out) { trail.clear(); cam.x = player.x + 3; cam.y = player.y - 3; hero.impulse(5); } if (e.cave) { trail.clear(); cam.x = player.x + 4; cam.y = cam.ground = 0; cam.wide = 0; vision.color(L.glow); } vision.burst = 0; vision.veil = 1; sound.play('warp'); ui.toast(`World ${e.land + 1}: ${L.name}`); book.find(`w${e.w}`); }
       if (e.type === 'arrive') { shake = 0.25; if (player.road) trail.cut(); if (player.road) ui.toast(matchMedia('(pointer: coarse)').matches ? 'Swipe to steer!' : 'Steer with the arrow keys!'); }
     }
-    const pace = speedAt(player.x) / START_SPEED; ui.speed(pace * rush); sound.pace = (1 + (pace - 1) * 0.28) * (0.5 + rush * 0.5);
+    const pace = speedAt(player.x) / START_SPEED; ui.speed(pace * rush); sound.pace = player.den ? 1.3 : (1 + (pace - 1) * 0.28) * (0.5 + rush * 0.5);
     if (pace >= faster + 0.25 && !player.ride) { faster += 0.25; ui.toast(faster % 0.5 ? 'Faster!' : `${faster.toFixed(1)}\u00d7 speed!`); sound.play('faster'); }
     if (race && !race.time && player.x >= level.finishX) finishRace();
     level.generate(player.x + 95); level.prune(player.x - 32); world.sync();
     const near = level.solids.find((s) => s.x1 > player.x - 6), low = near ? near.top : 0;
     if (state === 'play' && !player.ride && !player.road && player.y < low - 5.5) die('fall');
-    const soon = level.gates.find((g) => g.kind === 'swing' && g.x0 > player.x); if (soon && soon !== hinted && !player.ride && soon.x0 - player.x < player.vx * 1.7) { hinted = soon; ui.toast('Jump on the swing!'); }
+    const soon = level.gates.find((g) => g.kind === 'swing' && g.x0 > player.x); const lure = level.gates.find((g) => g.kind === 'bait' && g.x0 > player.x); if (lure && lure !== hinted && !player.ride && lure.x0 - player.x < player.vx * 1.6 + 3) { hinted = lure; ui.toast('Ooh, free cheese!'); }
+    if (soon && soon !== hinted && !player.ride && soon.x0 - player.x < player.vx * 1.7) { hinted = soon; ui.toast('Jump on the swing!'); }
     // Light grows as the portal comes closer.
     const r = player.ride; if (r?.phase === 'fly') { if (!r.through) { const [x] = flyPoint(r.gate, 0.5); vision.burst = clamp(1 - (x - player.x) / 6.5, 0, 1) ** 1.6; vision.color(LANDS[r.gate.to].glow); } if (Math.random() < real * 90) dust.add('glow', { x: player.x + (Math.random() - 0.5), y: player.y + (Math.random() - 0.3) * 1.8, z: 0.2, vx: 3, drag: 1, size: 0.1 + Math.random() * 0.3, life: 0.7, c: [1.5, 1.3, 0.8], a: 1 }); }
     whoosh -= dt; for (const f of level.forks) { const [fx] = forkPoint(f, FORK_LEN); if (whoosh < 0 && Math.abs(fx - player.x) < 1) { whoosh = 1.2; if (sound.ctx) sound.hiss(sound.ctx.currentTime, 0.3, 500, 0.16, 'bandpass', sound.fx, 1500); } }
@@ -444,9 +479,9 @@ function tick(real) {
     if (state === 'over' && lastDeath === 'fall') { player.vy -= 24 * dt; player.y = Math.max(player.y + player.vy * dt, -90); }
   }
 
-  vision.veil = Math.max(0, vision.veil - real * 1.5); if (vision.veil < 0.01) vision.veil = 0; if (state !== 'play') vision.burst = 0; world.ride = player.ride;
+  vision.veil = Math.max(0, vision.veil - real * 1.5); if (vision.veil < 0.01) vision.veil = 0; if (state !== 'play') vision.burst = 0; world.ride = player.ride; world.focus = player.x; if (player.den) ui.den(player.den.hearts, player.den.king && player.den.stage === 'fight' ? player.den.king.hp / player.den.king.full : null);
   const grounded = (!!player.ground || player.ride?.phase === 'ramp') && state !== 'dead' && state !== 'over';
-  hero.root.position.set(player.x, player.y, player.z); dust.z = player.z; const way = player.road; hero.root.rotation.y = way ? -way.turn(player.x) - (player.lane * 2.3 - player.side) * 0.16 : 0; hero.root.rotation.x = way ? (player.lane * 2.3 - player.side) * 0.1 : 0;
+  hero.root.position.set(player.x, player.y, player.z); dust.z = player.z; const way = player.road; hero.root.visible = !(player.den?.safe > 0 && state === 'play' && Math.sin(time * 34) > 0.45); hero.root.rotation.y = player.den ? (player.lane * 2.3 - player.side) * -0.2 : way ? -way.turn(player.x) - (player.lane * 2.3 - player.side) * 0.16 : 0; hero.root.rotation.x = way || player.den ? (player.lane * 2.3 - player.side) * 0.1 : 0;
   if (!hero.tumble) hero.wheel.rotation.z = player.spin + (state === 'title' ? Math.sin(time * 1.1) * 0.07 : 0);
   hero.root.rotation.z = state === 'title' ? Math.sin(time * 1.1) * -0.025 : way ? way.slope(player.x) * 0.55 : player.ride?.turn ?? 0;
   for (const m of hero.skinMats) m.emissiveIntensity = 0.05 + sky.night * 0.1;
@@ -457,13 +492,13 @@ function tick(real) {
   mats.setWeather(sky.wet, sky.night); mats.puff.color.copy(sky.pal.cl).lerp(new THREE.Color(1, 1, 1), 0.35);
   if (sky.s.rain > 0.05) for (splashT += dt * sky.s.rain * 75; splashT > 1; splashT--) { const s = level.solids[Math.floor(Math.random() * level.solids.length)] ?? player.ground, x = lerp(s.x0, s.x1, Math.random()); if (Math.abs(x - cam.x) < 18 && s.type !== 'crate') dust.splash(x, s.top); }
   shade.copy(sky.pal.hs).multiplyScalar(0.55 * sky.pal.hI).add(sunny.copy(sky.pal.sun).multiplyScalar(0.18 * sky.pal.sunI)); for (const c of ['r', 'g', 'b']) shade[c] = Math.min(1, shade[c]);
-  trail.update(dt, player.x, player.y, state === 'title' || held ? 0 : player.vx, state === 'play' || state === 'shop' || state === 'title' ? 1 : 0, renderer.domElement.height * 1.55, shade, player.z, mountain.on, player.road ? player.up : 9);
+  trail.update(dt, player.x, player.y, state === 'title' || held ? 0 : player.vx, state === 'play' || state === 'shop' || state === 'title' ? 1 : 0, renderer.domElement.height * 1.55, shade, player.z, mountain.on || kingdom.on, player.road ? player.up : 9);
   dust.update(dt, renderer.domElement.height * 1.55);
-  mountain.update(time, player, camera, renderer.domElement.height * 1.1); if (mountain.on) { sky.light.intensity *= 1 - 0.85 * mountain.dark; sky.hemi.intensity *= 1 - 0.35 * mountain.dark; }
+  kingdom.update(dt, time, player, camera); mountain.update(time, player, camera, renderer.domElement.height * 1.1); if (mountain.on) { sky.light.intensity *= 1 - 0.85 * mountain.dark; sky.hemi.intensity *= 1 - 0.35 * mountain.dark; }
   bloom.strength = (sky.look.bloom ?? lerp(0.3, 0.62, sky.night)) + mountain.dark * 0.2 + sky.u.uGold.value * sky.u.uSunVis.value * 0.12;
 
   if (today && state === 'play' && !record.won && score() >= today.goal) recordDaily(score());
-  v3.set(player.x + 2.4, player.y + 0.7, player.z); view.camera = vision.apply(camera, v3, 6.4 + (player.vx - START_SPEED) * 0.45, renderer.domElement.width, renderer.domElement.height, mountain.on ? 9 : undefined);
+  v3.set(player.x + 2.4, player.y + 0.7, player.z); view.camera = vision.apply(camera, v3, 6.4 + (player.vx - START_SPEED) * 0.45, renderer.domElement.width, renderer.domElement.height, mountain.on || kingdom.on ? 9 : undefined);
   ui.score(score(), player.cheese, Math.max(today ? record.best : best, score()));
   v3.set(player.x, player.y + R + 2.15, player.z).project(camera); ui.charge(holding && state === 'play', charge, (v3.x * 0.5 + 0.5) * innerWidth, (0.5 - v3.y * 0.5) * innerHeight);
   sound.night = sky.night; sound.ambience({ rain: sky.s.rain, wind: sky.s.wind, rolling: grounded && state === 'play' ? 1 : 0 });
@@ -483,8 +518,8 @@ function nameTag() {
   e.style.transform = `translate(${(p.x * 0.5 + 0.5) * innerWidth}px, ${(0.5 - p.y * 0.5) * innerHeight}px) translate(-50%, -100%)`;
 }
 // The sky sets the fog first; the camera then shifts it by its own distance.
-function moveCameraAfterSky(real) { sky.update(real, time, camera, mountain.on ? { x: player.x, y: player.y, z: player.z, yaw: mountain.road.turn(player.x + 4) } : player.alive ? player : { x: player.x, y: cam.y }, renderer.domElement.height * 1.55); moveCamera(real); }
+function moveCameraAfterSky(real) { sky.update(real, time, camera, kingdom.on ? { x: player.x + 6, y: player.y, z: 0, yaw: 0 } : mountain.on ? { x: player.x, y: player.y, z: player.z, yaw: mountain.road.turn(player.x + 4) } : player.alive ? player : { x: player.x, y: cam.y }, renderer.domElement.height * 1.55); moveCamera(real); }
 
 ui.muted(sound.muted); online.hooks.changed(); newRun(false); woolly(); online.begin(); if (location.hash === '#daily') openDaily(); followLink(); idle(warmUp); cam.x = player.x - (innerWidth > innerHeight ? 2.15 : 0);
-if (location.hash === '#debug') window.cheeseRoller = { get world() { return world; }, mountain, turn, paintRoad,  get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, shop, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, cam, setLand, over: () => { die('trap'); endTime -= 9; showOver(); }, jobs, get time() { return runTime; }, get race() { return race; }, get rival() { return rival; }, online, sheets, raceBrie, backOn, set clock(f) { now = f; }, picker, goTo, get sent() { return sent; }, get after() { return after; }, get scout() { return scout; }, get home() { return home; }, set home(n) { home = n; newRun(false); }, get today() { return today; }, get record() { return record; }, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
+if (location.hash === '#debug') window.cheeseRoller = { camera, kingdom, point, denEvent, get world() { return world; }, mountain, turn, paintRoad,  get player() { return player; }, get level() { return level; }, get state() { return state; }, get detail() { return detail; }, set detail(d) { detail = d; resize(); }, shop, tuneDetail, hero, givePower: (k) => givePower(k, player.x, player.y), vision, cam, setLand, over: () => { die('trap'); endTime -= 9; showOver(); }, jobs, get time() { return runTime; }, get race() { return race; }, get rival() { return rival; }, online, sheets, raceBrie, backOn, set clock(f) { now = f; }, picker, goTo, get sent() { return sent; }, get after() { return after; }, get scout() { return scout; }, get home() { return home; }, set home(n) { home = n; newRun(false); }, get today() { return today; }, get record() { return record; }, openShop, trail, renderer, scene, camera, sky, weather, sound, doJump, press, release, tick, render: () => composer.render() };
 requestAnimationFrame(frame);

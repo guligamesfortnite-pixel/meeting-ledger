@@ -85,6 +85,13 @@ export class Sound {
     if (name === 'launch') { this.hiss(t, 1.1, 700, 0.4, 'bandpass', to, 4200); this.note(t, 300, 0.7, { slide: 1500, vol: 0.16, to }); [72, 76, 79, 84].forEach((n, i) => this.pluck(t + 0.05 + i * 0.06, n + this.key, 0.14)); }
     if (name === 'grab') { this.note(t, 190, 0.14, { type: 'triangle', slide: 120, vol: 0.3, to }); this.note(t + 0.05, 620, 0.35, { slide: 420, vol: 0.09, to }); this.hiss(t + 1.05, 1.6, 260, 0.3, 'bandpass', to, 2400); }
     if (name === 'warp') { [60, 67, 72, 76, 79, 84, 88, 91].forEach((n, i) => this.pluck(t + i * 0.05, n + this.key, 0.13)); this.hiss(t, 1.4, 5200, 0.2, 'bandpass', to, 500); this.note(t, 90, 1.1, { slide: 45, vol: 0.3, to }); }
+    if (name === 'shoot') { this.note(t, 330 + Math.random() * 50, 0.13, { slide: 760, vol: 0.1, to }); this.hiss(t, 0.07, 1300, 0.12, 'bandpass'); }
+    if (name === 'splat') { this.hiss(t, 0.13, 1500, 0.26, 'lowpass', to, 300); this.note(t, 260 + k * 60, 0.13, { type: 'triangle', slide: 95, vol: 0.16, to }); }
+    if (name === 'pop') { this.hiss(t, 0.22, 2400, 0.28, 'lowpass', to, 260); this.note(t, 140, 0.14, { slide: 620, vol: 0.2, to }); this.pluck(t + 0.08, 81 + Math.floor(Math.random() * 3) * 2, 0.1); }
+    if (name === 'meow') { const f = (k || 1) * (560 + Math.random() * 160); this.note(t, f * 0.8, 0.16, { type: 'sawtooth', slide: f * 1.35, vol: 0.05, to, cut: 1900, attack: 0.03 }); this.note(t + 0.13, f * 1.35, 0.34, { type: 'sawtooth', slide: f * 0.7, vol: 0.055, to, cut: 1500, attack: 0.03 }); }
+    if (name === 'spit') this.hiss(t, 0.5, 3600, 0.22, 'highpass', to, 5200);
+    if (name === 'slam') { this.note(t, 120, 0.42, { slide: 34, vol: 0.5, to }); this.hiss(t, 0.3, 700, 0.5, 'lowpass', to, 90); }
+    if (name === 'throw') this.note(t, 300, 0.45, { slide: 720, vol: 0.07, to });
     if (name === 'fade') this.note(t, 520, 0.22, { slide: 300, vol: 0.06, to });
     if (name === 'pick') this.pluck(t, 76, 0.12);
     if (name === 'buy') { [77, 81, 84, 89].forEach((n, i) => this.pluck(t + i * 0.08, n, 0.15)); for (let i = 0; i < 6; i++) this.note(t + 0.3 + i * 0.05, 2600 + Math.random() * 2200, 0.16, { vol: 0.035, to }); }

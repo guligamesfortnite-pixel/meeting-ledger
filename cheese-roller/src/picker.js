@@ -13,7 +13,7 @@ export class Picker {
   // Drawn once, before the first swing.
   prepare() {
     if (this.cards) return;
-    this.cards = LANDS.map((L, w) => {
+    this.cards = LANDS.filter((L) => !L.look.den).map((L, w) => {
       const b = document.createElement('button'); b.type = 'button'; b.className = 'world'; b.dataset.w = w; b.style.setProperty('--glow', L.glow);
       b.innerHTML = `<svg viewBox="60 0 240 150" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${PAGES.find((p) => p.id === `w${w}`).pic}</svg><span></span>`; b.lastChild.textContent = L.name;
       b.addEventListener('click', () => this.take(w)); b.addEventListener('focus', () => this.look(b)); b.addEventListener('pointerenter', (e) => { if (e.pointerType === 'mouse') this.look(b); });

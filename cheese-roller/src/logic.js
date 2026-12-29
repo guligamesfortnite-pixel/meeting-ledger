@@ -3,6 +3,7 @@
 
 import { BAD, GOOD } from './powers.js';
 import { KICK, KICK_UP, KICK_VY, LANE, Road } from './road.js';
+import { Den } from './den.js';
 
 export const G = 30;
 export const R = 0.9;              // cheese wheel radius
@@ -49,6 +50,8 @@ const stretch = (x) => Math.max(1, speedAt(x) / 7.4);
 export const LAND_COUNT = 15;
 // Two more worlds are mountains, and those are played from behind the mouse: 15 goes up, 16 goes down (see road.js).
 export const CLIMB = 15;
+// The Cats' Kingdom is not on the way anywhere: a paw takes the mouse there from a plate of bait (see den.js).
+export const KINGDOM = 17;
 export const gateAt = (i) => [250, 550, 900, 1300][i] ?? 1300 + 450 * (i - 3);
 export const RAMP_LEN = 9, RAMP_UP = 5, SWING_LEN = 6.2;
 const FLY_TIME = 2.7, FLY_VX = 14, RELEASE = 0.84;   // seconds, metres per second, and the angle the swing lets go at
@@ -63,6 +66,10 @@ function swingAngle(t) {
   const u = Math.min(1, (t - WIND) / LOOP); return -0.73 + (0.73 + Math.PI * 2 + RELEASE) * (2.25 * u * u - 1.25 * u ** 3);
 }
 export function flyPoint(g, u) { const d = g.ey - g.sy; return [lerp(g.sx, g.ex, u), g.sy + d * u + (g.vy * FLY_TIME - d) * u * (1 - u)]; }
+
+// The bait: the mouse rolls up to the plate, the paw closes, and up they go.
+export const PAW = { reach: 0.38, hold: 0.66, end: 1.4, plate: 1.4 };
+export function pawPoint(g, t) { const x = g.x0 - PAW.plate, u = clamp((t - PAW.hold) / (PAW.end - PAW.hold), 0, 1) ** 2; return [x - 1.6 * (1 - ease(t / PAW.reach)) + 6 * u, g.top + R + 13 * u]; }
 
 // Races end at the first safe spot after this many metres.
 export const FINISH = 500;
@@ -80,6 +87,8 @@ export class Level {
     // The first mountain waits behind the first or the second milestone, the other one two milestones later.
     this.peaks = rng(seed ^ 0x71c3a5e7); this.peakAt = race || flat ? Infinity : this.peaks() < 0.5 ? 0 : 1; this.down = this.peaks() < 0.5; this.shift = 0; this.count = 1;
     // ask: stop at every swing until choose() says where it goes. picks: answers that are known already. picked: the answers so far.
+    // fight: the bait leads to the Cats' Kingdom. Without it the paw drops the mouse straight into the next world. cheeseOn: the skin that melts there.
+    this.fight = false; this.cheeseOn = 'swiss'; this.lure = rng(seed ^ 0x3c6ef372); this.dens = 0;
     this.ask = false; this.picks = []; this.picked = []; this.pending = null;
     this.sinceMover = 0; this.sinceFork = 0; this.lastKind = '';
     this.plat(-22, 24, 0);
@@ -174,14 +183,15 @@ export class Level {
   // An empty run-up, then the ramp or the swing, and a long empty landing in the next world.
   gate() {
     const n = this.land, k = stretch(this.x), swing = n === 1 || (n > 1 && this.fate() < 0.4), top = this.top;
-    const s = this.plat(this.x + 2.2, this.x + 2.2 + (swing ? 17 : 13) * k, top), g = { id: this.id++, kind: swing ? 'swing' : 'ramp', top, x0: s.x1, x1: s.x1 + RAMP_LEN, land: ++this.count, w: this.w, to: 0, k }, peak = n === this.peakAt; g.to = peak ? CLIMB + (this.down ? 1 : 0) : this.nextWorld();
+    const s = this.plat(this.x + 2.2, this.x + 2.2 + (swing ? 17 : 13) * k, top), g = { id: this.id++, kind: swing ? 'swing' : 'ramp', top, x0: s.x1, x1: s.x1 + RAMP_LEN, land: ++this.count, w: this.w, to: 0, k }, peak = n === this.peakAt, trap = !swing && !this.race && (n ? this.dens ? this.lure() < 0.4 : true : this.lure() < 0.45); g.to = peak ? CLIMB + (this.down ? 1 : 0) : this.nextWorld();
+    if (trap) { g.kind = 'bait'; g.den = this.dens++; }
     if (swing) {
       g.hx = s.x1 + 3.2; g.hy = top + 1.6 + R; g.x1 = g.hx; g.py = g.hy + SWING_LEN;
       g.sx = g.hx + SWING_LEN * Math.sin(RELEASE); g.sy = g.py - SWING_LEN * Math.cos(RELEASE); g.vy = 15.7; g.turn = RELEASE;
       this.row(s.x0 + 4, top, 3); for (let i = 0; i < 3; i++) this.cheese(s.x1 - 1.6 + i * 1.4, top + 2.1 + i * 0.45);
     } else {
       const a = g.turn = rampTurn(g, g.x1); g.sx = g.x1 - Math.sin(a) * R; g.sy = top + RAMP_UP + Math.cos(a) * R; g.vy = 15.6;
-      this.row(s.x1 - 5.4, top, 4); for (let i = 0; i < 4; i++) this.cheese(s.x1 + 2 + i * 1.7, rampY(g, s.x1 + 2 + i * 1.7) + 1.3);
+      this.row(s.x1 - (trap ? 9.4 : 5.4), top, 4); if (!trap) for (let i = 0; i < 4; i++) this.cheese(s.x1 + 2 + i * 1.7, rampY(g, s.x1 + 2 + i * 1.7) + 1.3);
     }
     g.ex = g.sx + FLY_VX * FLY_TIME; g.ey = R; this.gates.push(g);
     if (swing && (this.ask || this.picks.length)) { this.pending = g; if (this.picks.length) this.choose(this.picks.shift()); else g.open = true; } else this.cross(g);
@@ -201,7 +211,7 @@ export class Level {
   // The flight through the portal, and what is on the other side.
   cross(g) {
     const peak = g.to >= CLIMB, k = g.k;
-    for (const u of [0.12, 0.18, 0.24, 0.3, 0.7, 0.76, 0.82, 0.88]) { this.cheese(...flyPoint(g, u)); if (peak && u > 0.5) this.cheeses.at(-1).hill = true; }
+    for (const u of [0.12, 0.18, 0.24, 0.3, 0.7, 0.76, 0.82, 0.88]) { if (g.kind === 'bait' && u < 0.5) continue; this.cheese(...flyPoint(g, u)); if (peak && u > 0.5) this.cheeses.at(-1).hill = true; }
     if (peak) { this.mountain(g, k); return; }
     this.land++; this.w = g.to; const e = g.landing = this.plat(g.ex - 7, g.ex + 17 * k, 0);
     this.x = e.x1; this.top = 0; this.sinceMover = this.sinceFork = 0;
@@ -286,7 +296,7 @@ export class Level {
 }
 
 export function newPlayer() {
-  return { x: 0, y: R, vx: speedAt(0), vy: 0, ground: null, coyote: 0, alive: true, cheese: 0, spin: 0, fx: {}, aired: false, ride: null, far: 0, road: null, lane: 0, side: 0, up: 0, z: 0 };
+  return { x: 0, y: R, vx: speedAt(0), vy: 0, ground: null, coyote: 0, alive: true, cheese: 0, spin: 0, fx: {}, aired: false, ride: null, far: 0, road: null, den: null, lane: 0, side: 0, up: 0, z: 0 };
 }
 
 export function canJump(p) { return p.alive && !p.ride && (p.ground || p.coyote > 0 || (p.fx.double > 0 && !p.aired)); }
@@ -307,21 +317,28 @@ export function forkPoint(f, l) { return [f.px + Math.sin(f.angle) * l, f.py - M
 // Is the player on a ramp, or holding a swing? Then the ride begins. Both are generous on purpose.
 function board(p, lvl, events) {
   for (const g of lvl.gates) {
-    if (p.x < g.x0 - 1) break;
+    if (p.x < g.x0 - PAW.plate - 1.6) break;
     let phase = null;
     if (g.kind === 'ramp') { if (p.x >= g.x0 && p.x < g.x1 + 3 && p.y - R > g.top - 0.6) { if (p.x >= g.x1) phase = 'fly'; else if (p.y - R <= rampY(g, p.x)) phase = 'ramp'; } }
+    else if (g.kind === 'bait') { if (p.y - R > g.top - 0.6 && p.x < g.x1) phase = 'paw'; }
     else if (!p.ground && Math.abs(p.x - g.hx) < 1.5 && p.y > g.hy - 1.4 && p.y < g.hy + 7) phase = 'swing';
     if (!phase) continue;
-    const at = phase === 'ramp' ? [p.x, rampY(g, p.x) + R] : phase === 'swing' ? [g.hx, g.hy] : flyPoint(g, 0);
+    const at = phase === 'paw' ? pawPoint(g, 0) : phase === 'ramp' ? [p.x, rampY(g, p.x) + R] : phase === 'swing' ? [g.hx, g.hy] : flyPoint(g, 0);
     p.ride = { gate: g, phase, t: 0, age: 0, c: p.x, v: p.vx, from: p.x, dx: p.x - at[0], dy: p.y - at[1], turn: 0 }; p.ground = null; p.coyote = 0; p.aired = false;
-    events.push({ type: phase === 'swing' ? 'grab' : 'ramp' }); return true;
+    events.push({ type: phase === 'swing' ? 'grab' : phase === 'paw' ? 'paw' : 'ramp' }); return true;
   }
   return false;
 }
 // Ramp, swing and flight follow a fixed path, so everyone always lands safely.
-function ride(p, dt, events) {
+function ride(p, lvl, dt, events) {
   const r = p.ride = { ...p.ride, t: p.ride.t + dt, age: p.ride.age + dt }, g = r.gate, x = p.x, y = p.y; let at, done = false;
-  if (r.phase === 'ramp') {
+  if (r.phase === 'den') { p.den.step(p, dt, events); if (p.den.done) emerge(p, r, events); return; }
+  if (r.phase === 'paw' && r.t >= PAW.end) {
+    if (!lvl.fight) { emerge(p, r, events); return; }
+    r.phase = 'den'; r.t = 0; r.turn = 0; p.den = new Den(g.den, lvl.cheeseOn, rng((g.id * 7919) ^ Math.floor(lvl.time * 1000))); p.den.x0 = p.x = g.x0; p.y = R; p.vx = p.vy = 0; p.lane = p.side = p.z = p.up = 0; p.ground = YARD; events.push({ type: 'den', what: 'enter' }); return;
+  }
+  if (r.phase === 'paw') { at = pawPoint(g, r.t); r.turn = r.t > PAW.reach ? Math.sin(r.t * 24) * 0.2 : 0; }
+  else if (r.phase === 'ramp') {
     const v = lerp(r.v, FLY_VX, (r.c - r.from) / Math.max(0.1, g.x1 - r.from)); r.c = Math.min(g.x1, r.c + v * dt); r.turn = rampTurn(g, r.c);
     at = [r.c - Math.sin(r.turn) * R, rampY(g, r.c) + Math.cos(r.turn) * R]; done = r.c >= g.x1;
   } else if (r.phase === 'swing') {
@@ -334,12 +351,18 @@ function ride(p, dt, events) {
     if (u >= 0.5 && !r.through) { r.through = true; events.push({ type: 'world', land: g.land, w: g.to }); }
     if (u >= 1) { p.ride = null; p.x = g.ex; p.y = g.ey; p.vx = FLY_VX; p.vy = 0; p.ground = g.landing; p.road = g.road ?? null; p.lane = p.side = p.up = p.z = 0; events.push({ type: 'land', impact: 14 }, { type: 'arrive' }); return; }
   }
-  const k = 1 - ease(r.age / 0.35); p.x = at[0] + r.dx * k; p.y = at[1] + r.dy * k; p.vx = (p.x - x) / dt; p.vy = (p.y - y) / dt; p.spin -= (r.phase === 'swing' ? 1 : 9) * dt / R;
+  const k = 1 - ease(r.age / 0.35); p.x = at[0] + r.dx * k; p.y = at[1] + r.dy * k; p.vx = (p.x - x) / dt; p.vy = (p.y - y) / dt; p.spin -= (r.phase === 'swing' || r.phase === 'paw' ? 1 : 9) * dt / R;
   if (done) { r.phase = 'fly'; r.t = 0; p.vx = FLY_VX; events.push({ type: 'launch' }); }
 }
 
+const YARD = { type: 'road', top: 0, x0: -1e9, x1: 1e9, dx: 0 };
+// Out of the portal in the middle of the sky, the way every other flight ends.
+function emerge(p, r, events) {
+  const g = r.gate; p.den = null; r.phase = 'fly'; r.t = FLY_TIME * 0.5; r.age = 9; r.through = true; [p.x, p.y] = flyPoint(g, 0.5); p.vx = FLY_VX; p.lane = p.side = p.z = 0; p.ground = null; events.push({ type: 'world', land: g.land, w: g.to });
+}
+
 // One lane to the left (-1) or right (1), only on a mountain road.
-export function steer(p, d) { const to = clamp(p.lane + d, -1, 1); if (!p.road || !p.alive || to === p.lane) return false; p.lane = to; return true; }
+export function steer(p, d) { const to = clamp(p.lane + d, -1, 1); if (!(p.road || p.den) || !p.alive || to === p.lane) return false; p.lane = to; return true; }
 // Rolling along a mountain road. up is the height above the road, side the distance from its middle.
 function climb(p, dt, events) {
   const r = p.road, from = p.x, base = speedAt(p.x) + (r.down ? 1.4 : 0.3); p.vx += (base - p.vx) * Math.min(1, dt * (p.ground ? 5 : 0.5)); p.x += p.vx * dt;
@@ -371,7 +394,7 @@ export function comeBack(lvl, x) {
 
 // Advances the player one small step. Returns what happened.
 export function step(p, lvl, dt, events = []) {
-  if (p.ride || board(p, lvl, events)) { ride(p, dt, events); return collect(p, lvl, dt, events); }
+  if (p.ride || board(p, lvl, events)) { ride(p, lvl, dt, events); return p.den ? events : collect(p, lvl, dt, events); }
   if (p.road) { climb(p, dt, events); return p.alive ? collect(p, lvl, dt, events) : events; }
   const base = speedAt(p.x);
   if (p.ground) {

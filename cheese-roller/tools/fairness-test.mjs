@@ -9,7 +9,7 @@ const days = Number(process.argv[4] ?? 30), skip = Number(process.argv[5]) || 0;
 // Random courses, then the daily challenges from today on.
 const courses = [...Array.from({ length: seeds }, (_, i) => [`seed ${i + 1}`, (i + 1) * 7919]), ...Array.from({ length: days }, (_, i) => { const c = challenge(new Date(Date.now() + (i + skip) * 864e5)); return [c.day, c.seed]; })];
 let failed = 0; const powers = {}; let blocked = 0; const shapes = { up: 0, down: 0, stones: 0 }, orders = new Set(); let tight = 0;
-const gates = { ramp: 0, swing: 0 }, roads = { up: 0, down: 0 }, rows = {};
+const gates = { ramp: 0, swing: 0, bait: 0 }, roads = { up: 0, down: 0 }, rows = {};
 const seen = { crate: 0, mover: 0, plat: 0, trap: 0, fork: 0 };
 for (const [name, seed] of courses) {
   // On every second course the swings go to worlds picked by hand, mountains included.
@@ -64,7 +64,7 @@ for (let seed = 1; seed <= 12; seed++) {
     const ok = p.ground === g.landing; if (g.kind === 'swing' && c < 0) rolled += ok; else if (ok) caught++; else missed++;
   }
 }
-console.log(`milestones met: ${gates.ramp} ramps, ${gates.swing} swings. Jumps that reached the next world: ${caught}/${caught + missed}; swings caught without jumping: ${rolled}`);
+console.log(`milestones met: ${gates.ramp} ramps, ${gates.swing} swings, ${gates.bait} plates of bait. Jumps that reached the next world: ${caught}/${caught + missed}; swings caught without jumping: ${rolled}`);
 console.log(`courses finished: ${courses.length - failed}/${courses.length} (${metres} m each, ${days} of them daily challenges)`);
 console.log('terrain shapes:', shapes, `too tight: ${tight}; different world orders: ${orders.size}`);
 console.log(`obstacles met:`, seen, 'mountain roads:', roads, 'rows on them:', rows);

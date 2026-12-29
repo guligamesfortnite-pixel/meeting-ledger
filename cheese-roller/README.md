@@ -35,9 +35,21 @@ The ground is random too: gaps, heights, traps, stairs and stepping stones are n
 
 Names, colours and scenery are in `src/lands.js`; the ramps, swings and flights are in `src/logic.js`.
 
+## The Cats' Kingdom
+
+Some milestones have no ramp and no swing, only a plate with a huge golden cheese and a sign that says FREE CHEESE. It is a trap: a giant paw grabs the mouse and takes it to the courtyard of the cats.
+
+- **Shoot melted cheese** by clicking or tapping a cat. Hold to keep shooting. The space bar goes for the nearest cat.
+- **Dodge** with the arrow keys or a swipe. There are three lanes. Yarn balls come rolling, and a red paw print shows where a big paw is about to land.
+- You have **three hearts**, and get one back after each wave. Two waves of cats come first, then the Cat King.
+- Beat the king and the portal to the next world opens. Each cat gives cheese.
+- **Every cheese skin melts in its own way**: chili burns, blue cheese jumps from cat to cat, camembert splashes wide, and so on.
+
+The first visit is easy; each later one in the same run is harder. It never happens in a race. The rules are in `src/den.js`, the drawing in `src/kingdom.js`. `node tools/den-test.mjs` lets robot players of different skill fight with every cheese.
+
 ## Story
 
-The **Story** button opens a book of twenty-four pages. Three are open from the start; the rest turn up the first time you reach a world, catch a swing, touch a bubble, get a sweater, or meet a trap or fork. Find them all to open the last one. The words and pictures are in `src/lore.js`; the full story is in `LORE.md`.
+The **Story** button opens a book of twenty-five pages. Three are open from the start; the rest turn up the first time you reach a world, catch a swing, touch a bubble, get a sweater, or meet a trap or fork. Find them all to open the last one. The words and pictures are in `src/lore.js`; the full story is in `LORE.md`.
 
 ## Powers
 

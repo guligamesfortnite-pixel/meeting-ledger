@@ -53,6 +53,16 @@ Someone sets them out each night, just ahead of the wheel. Someone who liked the
 
 No mouse has seen all of it. Only a tail. Only two green eyes in the clouds.
 
+## The Cats' Kingdom
+
+A plate of golden cheese, all alone at the end of a boardwalk, with a sign that says it is free. Free cheese is never free. A paw comes down, and the next thing a mouse sees is the courtyard of the cats.
+
+The moon there stands still, because the cats like it that way. Everybody comes to watch: the guards with their forks, the yarn throwers on their scratching posts, and a king who is loud and wears a very good crown.
+
+Mice have no claws. But a cheese that has rolled through a hundred worlds is warm in the middle, and a cat covered in melted cheese has to go home and wash for a week.
+
+The king only wears the crown. Now and then he looks up at the clouds, and he is afraid.
+
 ## The bubbles
 
 When the moon cracked, its wishes leaked out. The kind ones became round green bubbles. The Cat breathed on the others, and they grew spikes.

@@ -3,10 +3,11 @@ import * as THREE from 'three';
 import { badge } from './powers.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import * as tex from './textures.js';
-import { FORK_LEN, SWING_LEN, RAMP_LEN, RAMP_UP, R, clamp, rampY, flyPoint } from './logic.js';
+import { FORK_LEN, SWING_LEN, RAMP_LEN, RAMP_UP, R, PAW, clamp, rampY, flyPoint, pawPoint } from './logic.js';
 import { Lands, LANDS } from './lands.js';
 import { Wonders } from './wonders.js';
-import { ball, build, rock, shard } from './parts.js';
+import { ball, build, rock, shard, tube } from './parts.js';
+import { COATS, GRAB } from './kingdom.js';
 import { wedgeGeometry } from './character.js';
 
 const DEPTH = 3.3;
@@ -213,11 +214,25 @@ export class World {
     g.traverse((o) => { o.castShadow = o.receiveShadow = true; }); g.position.set(c.x + 0.6, 0, 0); return g;
   }
 
+  // The bait: a huge golden cheese on a plate, a sign that is a little too friendly, and somebody watching from the clouds.
+  bait(d, g) {
+    const m = this.m, u = g.userData, x = d.x0 - PAW.plate, own = (o) => { o.userData.own = true; return o; };
+    const plate = build({ toy: [[tube, '#ffffff', [0, 0.05, 0], [1.15, 0.1, 1.15]], [tube, '#6fc3f0', [0, 0.085, 0], [0.98, 0.06, 0.98]], [tube, '#ffffff', [0, 0.1, 0], [0.82, 0.06, 0.82]]] }, this.lands); plate.position.set(x + 0.2, d.top, 0); g.add(plate);
+    const cheese = u.lure = new THREE.Group(), w = this.mesh(this.g.wedge, m.pickup, [0, 0, 0], [2.5, 2.5, 3.4]); w.rotation.set(0, 0.5, 0); cheese.add(w); cheese.position.set(x + 0.2, d.top + 0.85, 0); g.add(cheese);
+    const c = document.createElement('canvas'), W = c.width = 768, H = c.height = 320, q = c.getContext('2d'); q.lineJoin = 'round'; q.beginPath(); q.moveTo(24, 40); q.lineTo(590, 40); q.lineTo(744, 160); q.lineTo(590, 280); q.lineTo(24, 280); q.closePath(); q.fillStyle = '#ffe9b8'; q.fill(); q.strokeStyle = '#9a5a2c'; q.lineWidth = 22; q.stroke();
+    q.font = '900 116px ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Trebuchet MS", sans-serif'; q.textAlign = 'center'; q.textBaseline = 'middle'; q.fillStyle = '#d13b34'; q.fillText('FREE', 330, 108, 480); q.fillText('CHEESE', 330, 218, 500); q.fillStyle = '#9a5a2c'; q.font = '900 60px sans-serif';
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; const board = own(new THREE.Mesh(new THREE.PlaneGeometry(3, 1.25), new THREE.MeshStandardMaterial({ map: t, transparent: true, alphaTest: 0.4, roughness: 0.8, side: THREE.DoubleSide }))); board.position.set(d.x0 - 5.6, d.top + 2.35, -1.25); board.rotation.z = -0.06; g.add(board, this.mesh(new THREE.CylinderGeometry(0.08, 0.1, 2.5, 14), m.beam, [d.x0 - 5.9, d.top + 1.2, -1.34]));
+    const eyes = u.eyes = new THREE.Group(), pupils = u.pupils = []; for (const s of [-1, 1]) { const e = own(new THREE.Mesh(this.g.ball, new THREE.MeshBasicMaterial({ color: new THREE.Color('#8dff4a').multiplyScalar(1.5), fog: false }))), p = own(new THREE.Mesh(this.g.ball, new THREE.MeshBasicMaterial({ color: '#0c0616', fog: false }))); e.scale.set(1.5, 0.95, 0.4); e.rotation.z = s * 0.28; p.scale.set(0.3, 0.86, 0.3); e.position.x = p.position.x = s * 2.1; p.position.z = 0.35; p.userData.x = s * 2.1; pupils.push(p); eyes.add(e, p); }
+    const dark = own(new THREE.Mesh(new THREE.PlaneGeometry(19, 12), new THREE.MeshBasicMaterial({ map: this.murk ??= (() => { const k = document.createElement('canvas'); k.width = k.height = 256; const h = k.getContext('2d'); for (const [a, b, r] of [[128, 130, 100], [70, 150, 62], [186, 150, 62], [90, 92, 52], [166, 92, 52]]) { const e = h.createRadialGradient(a, b, 0, a, b, r); e.addColorStop(0, 'rgba(24,12,52,.85)'); e.addColorStop(0.55, 'rgba(24,12,52,.6)'); e.addColorStop(1, 'rgba(24,12,52,0)'); h.fillStyle = e; h.fillRect(0, 0, 256, 256); } const z = new THREE.CanvasTexture(k); z.colorSpace = THREE.SRGBColorSpace; return z; })(), transparent: true, depthWrite: false, fog: false }))); dark.position.z = -0.8; eyes.add(dark); eyes.position.set(d.x0 + 4.2, d.top + 5.6, -9); g.add(eyes);
+    const paw = u.paw = build(this.grab ??= GRAB(COATS.blue), this.lands); paw.traverse((o) => { o.castShadow = true; }); paw.visible = false; g.add(paw);
+  }
+
   // A milestone: a ramp or a swing, and the portal it throws the mouse through.
   gate(d) {
     const g = new THREE.Group(), m = this.m, L = this.lands.of[d.w], next = LANDS[d.to], glow = new THREE.Color(next.glow);
     const own = (o) => { o.userData.own = true; return o; }, bright = (k) => new THREE.MeshBasicMaterial({ color: glow.clone().multiplyScalar(k), fog: false });
-    if (d.kind === 'ramp') {
+    if (d.kind === 'bait') this.bait(d, g);
+    else if (d.kind === 'ramp') {
       const side = new THREE.Shape(); side.moveTo(0, -0.62); side.lineTo(RAMP_LEN, -0.62); for (let i = 24; i >= 0; i--) side.lineTo(RAMP_LEN * i / 24, RAMP_UP * (i / 24) ** 2 - 0.12);
       const body = this.mesh(new THREE.ExtrudeGeometry(side, { depth: 2.5, bevelEnabled: true, bevelSize: 0.05, bevelThickness: 0.05, bevelSegments: 3 }), L.body, [d.x0, d.top, -1.25]); g.add(body);
       let arc = 0; const pts = Array.from({ length: 91 }, (_, i) => { const x = RAMP_LEN * i / 90, y = RAMP_UP * (i / 90) ** 2; if (i) arc += Math.hypot(RAMP_LEN / 90, y - RAMP_UP * ((i - 1) / 90) ** 2); return [x, y, Math.atan(2 * RAMP_UP / RAMP_LEN * i / 90), arc]; });
@@ -235,11 +250,17 @@ export class World {
       swing.add(this.mesh(this.g.box, m.red, [0, -low - 0.09, 0], [2.1, 0.18, 1.7]), this.mesh(this.g.box, m.lamp, [0, -low - 0.09, 0.86], [2.0, 0.08, 0.06], false), this.mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.7, 16).rotateX(Math.PI / 2), m.metal, [0, 0, 0]));
       swing.position.set(d.hx, d.py, 0); g.add(star, swing); g.userData.swinging = swing; g.userData.star = star;
     }
-    const [px, py] = flyPoint(d, 0.5), portal = new THREE.Group(); portal.position.set(px, py, 0); portal.rotation.y = 0.95;
+    const [px, py] = flyPoint(d, 0.5), q = this.portal(next.glow); q.root.position.set(px, py, 0); q.root.rotation.y = 0.95; g.add(q.root); if (d.kind === 'bait') q.root.visible = false;
+    g.userData.portal = q.root; g.userData.swirl = q.swirl; g.userData.gate = d; g.userData.glow = q.glow; return g;
+  }
+  // A glowing ring with a swirl of light in it.
+  portal(color) {
+    const glow = new THREE.Color(color), portal = new THREE.Group(), own = (o) => { o.userData.own = true; return o; }, bright = (k) => new THREE.MeshBasicMaterial({ color: glow.clone().multiplyScalar(k), fog: false });
     portal.add(own(new THREE.Mesh(new THREE.TorusGeometry(3.3, 0.2, 20, 90), bright(1.5))), own(new THREE.Mesh(new THREE.TorusGeometry(3.75, 0.07, 12, 90), bright(1.1))));
     const swirl = own(new THREE.Mesh(new THREE.CircleGeometry(3.3, 64), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, col: { value: glow } }, vertexShader: 'varying vec2 v; void main(){ v = position.xy / 3.3; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
       fragmentShader: 'uniform float t; uniform vec3 col; varying vec2 v; void main(){ float r = length(v), a = atan(v.y, v.x), s = .5 + .5 * sin(a * 3. + r * 9. - t * 4.), k = .5 + .5 * sin(a * 5. - r * 14. + t * 3.); vec3 c = mix(col * .55, vec3(1.25), pow(1. - r, 2.) * .8 + s * k * .35); gl_FragColor = vec4(c * (.8 + .5 * s), smoothstep(1., .8, r) * (.55 + .4 * s)); }' })));
-    swirl.renderOrder = 38; portal.add(swirl); portal.children[0].userData.k = 1.5; g.add(portal); g.userData.portal = portal; g.userData.swirl = swirl; g.userData.gate = d; g.userData.glow = glow; return g;
+    swirl.renderOrder = 38; portal.add(swirl); portal.children[0].userData.k = 1.5;
+    return { root: portal, swirl, glow, set: (c) => { glow.set(c); portal.children[0].material.color.copy(glow).multiplyScalar(1.5); portal.children[1].material.color.copy(glow).multiplyScalar(1.1); } };
   }
 
   power(p) {
@@ -256,6 +277,12 @@ export class World {
         const u = o.userData, r = this.ride?.gate === d ? this.ride : null; u.swirl.material.uniforms.t.value = t; u.portal.children[1].scale.setScalar(1 + Math.sin(t * 3) * 0.03);
         // On a swing the portal takes the colour of the world that is being looked at.
         if (d.kind === 'swing') { u.glow.lerp(this.aim.set(LANDS[d.look ?? d.to].glow), Math.min(1, dt * 9)); o.traverse((c) => { if (c.userData.own && c.material.isMeshBasicMaterial) c.material.color.copy(u.glow).multiplyScalar(c.userData.k ??= 1.1); }); }
+        if (u.lure) {
+          // The paw comes down, closes round the mouse and is gone, cheese and all.
+          const on = r?.phase === 'paw', gone = r && !on, [mx, my] = pawPoint(d, on ? r.t : 0), down = on ? 1 - (1 - Math.min(1, r.t / PAW.reach)) ** 2 : 0, near = 1 - clamp((d.x0 - (this.focus ?? 0) - 3) / 16, 0, 1);
+          u.paw.visible = on; u.paw.position.set(mx + (1 - down) * 4, my + (1 - down) * 12, 0); u.paw.rotation.set(0, 0, (r?.turn ?? 0) * 0.5 - (1 - down) * 0.2); const wide = 1 - Math.min(1, Math.max(0, (on ? r.t - PAW.reach : 0) / 0.14)); u.paw.children.slice(-2).forEach((q, i) => { q.position.x = (i ? 1 : -1) * wide * 0.7; }); u.lure.visible = !gone && !(on && r.t > PAW.hold); u.lure.rotation.y = Math.sin(t * 1.6) * 0.5; u.lure.position.y = d.top + 0.85 + Math.sin(t * 2.6) * 0.1; u.portal.visible = !!(gone || v.free); if (gone) v.free = 1;
+          const lid = Math.sin(t * 0.9 + 1) > 0.97 ? 0.08 : 1; u.eyes.visible = near > 0.02 && !gone; u.eyes.scale.set(near, near * lid, 1); u.eyes.position.y = d.top + 5.6 + Math.sin(t * 0.8) * 0.25; for (const p of u.pupils) p.position.x = p.userData.x + clamp(((this.focus ?? 0) - d.x0) * 0.05, -0.75, 0.3);
+        }
         u.arrows?.forEach((a, i) => { a.color.set(LANDS[d.to].glow).multiplyScalar(0.55 + 1.3 * Math.max(0, Math.sin(t * 7 - i * 1.1))); });
         if (u.swinging) { u.star.rotation.z = Math.sin(t * 1.2) * 0.12; if (r?.phase === 'swing') { v.free = 0; u.swinging.rotation.z = r.turn; } else { v.free = (v.free ?? 9) + dt; u.swinging.rotation.z = Math.sin(t * 1.6) * 0.05 + 0.84 * Math.exp(-v.free * 0.9) * Math.cos(v.free * 2.3); } }
         continue;

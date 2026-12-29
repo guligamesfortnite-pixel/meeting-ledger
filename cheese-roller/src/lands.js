@@ -29,6 +29,10 @@ export const LANDS = [
   { name: 'Yeti Run', glow: '#a9c8ff', key: -1, look: {
     hill: true, fixed: true, bloom: 0.5, force: { alt: -11, rain: 0, storm: 0, fog: 0, overcast: 0, cloud: 0, wind: 6 }, moon: 0.9, stars: 1, sunI: 2, hI: 1.35, fx: 6,
     tint: { top: ['#101a4e'], mid: ['#4a4aa0'], low: ['#f0a0c0'], haze: ['#7d78c4'], near: ['#3f4684'], far: ['#565ea0'], sun: ['#dfe6ff'], hs: ['#a9b8ff'], hg: ['#c8a8dc'], cl: ['#cfd8ff'], cs: ['#5a62a8'] } } },
+  // Where the paw takes the mouse (den.js has its rules, kingdom.js draws it). Not on any map, so it can never be picked.
+  { name: 'The Cats\u2019 Kingdom', glow: '#7a4fd0', key: -4, look: {
+    hill: true, den: true, fixed: true, bloom: 0.5, force: { alt: -11, rain: 0, storm: 0, fog: 0, overcast: 0, cloud: 0, wind: 4 }, moon: 0, stars: 1.1, sunI: 2.9, hI: 2.3, fx: 0,
+    tint: { top: ['#0c0828'], mid: ['#2f1a66'], low: ['#8a3f8c'], haze: ['#4a2c7c'], near: ['#2a1650'], far: ['#44266e'], sun: ['#ffe6c4'], hs: ['#b8a0ff'], hg: ['#c8689c'], cl: ['#8a63d0'], cs: ['#2c1650'] } } },
 ];
 
 // Floating islands behind the boardwalk. Each is [solid shape, glowing shape].

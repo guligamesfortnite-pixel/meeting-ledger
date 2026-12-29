@@ -7,7 +7,7 @@
   "engines": { "node": ">=22.12" },
   "scripts": {
     "start": "node server.js",
-    "test": "node tools/fairness-test.mjs && node tools/online-test.mjs",
+    "test": "node tools/fairness-test.mjs && node tools/den-test.mjs && node tools/online-test.mjs",
     "build": "node tools/build.mjs"
   },
   "dependencies": {

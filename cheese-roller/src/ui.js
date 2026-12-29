@@ -46,6 +46,12 @@ export class UI {
     if (key !== this.fxKey) { this.fxKey = key; box.innerHTML = on.map((k) => `<div class="fx ${POWERS[k].good ? 'good' : 'bad'}"><span class="dial">${icon(k)}</span><b>${POWERS[k].name}</b></div>`).join(''); }
     on.forEach((k, i) => { box.children[i].firstElementChild.style.setProperty('--left', `${Math.round(fx[k] / POWERS[k].time * 360)}deg`); });
   }
+  // Hearts left and how strong the king still is (null while he is not there).
+  den(hearts, king) {
+    if (this.hearts !== hearts) { this.hearts = hearts; const h = $('hearts'); h.setAttribute('aria-label', `${hearts} of 3 hearts left`); if (!h.children.length) h.innerHTML = '<svg viewBox="0 0 40 36"><path d="M20 33 C6 23 2 17 2 11 C2 5 7 2 11 2 C15 2 18 4 20 8 C22 4 25 2 29 2 C33 2 38 5 38 11 C38 17 34 23 20 33 Z"/></svg>'.repeat(3); [...h.children].forEach((e, i) => e.classList.toggle('lost', i >= hearts)); }
+    $('king').hidden = king === null; if (king !== null) $('king').querySelector('i').style.transform = `scaleX(${Math.max(0, king)})`;
+  }
+  tip(msg) { const e = $('dentip'); if (msg) e.textContent = msg; e.classList.toggle('on', !!msg); }
   toast(msg) { const e = $('toast'); e.textContent = msg; e.classList.remove('go-now'); void e.offsetWidth; e.classList.add('go-now'); }
   pop() { const e = $('score'); e.classList.remove('pop'); void e.offsetWidth; e.classList.add('pop'); }
   charge(on, v, x, y) {

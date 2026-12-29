@@ -228,3 +228,18 @@ body:not(.play) #fx { display: none; }
 :root:has(#nl-badge-frame) .panel2 header { justify-content: flex-start; gap: 20px; margin: 14px 0 0; min-height: 44px; }
 @media (max-width: 760px) and (max-aspect-ratio: 1) { :root:has(#nl-badge-frame) .panel2 { display: block; padding-bottom: 66px; } :root:has(#nl-badge-frame) .panel2 header { justify-content: space-between; margin: 0 0 12px; min-height: 0; } }
 @media (max-height: 480px) and (min-aspect-ratio: 1) { :root:has(#nl-badge-frame) .panel2 { padding-bottom: 8px; } :root:has(#nl-badge-frame) .panel2 header { margin-top: 9px; } }
+
+/* The Cats' Kingdom: hearts, the king's strength, and one line that says what to do. */
+#den { position: fixed; z-index: 2; top: 18px; left: 50%; transform: translateX(-50%); display: none; flex-direction: column; align-items: center; gap: 10px; pointer-events: none; }
+.den #den { display: flex; }
+#hearts { display: flex; gap: 7px; } #hearts svg { width: 40px; height: 36px; overflow: visible; filter: drop-shadow(0 3px 3px #2a163066); } #hearts path { fill: #ff5a6e; stroke: #5a2f16; stroke-width: 3.4; stroke-linejoin: round; transition: fill .2s; } #hearts .lost path { fill: #5b4a78; } #hearts .lost { animation: ouch .5s ease-out; }
+@keyframes ouch { 0% { transform: scale(1.7) rotate(-14deg); } 40% { transform: scale(.8) rotate(10deg); } 100% { transform: none; } }
+#king { width: min(330px, 62vw); text-align: center; font-weight: 800; font-size: 19px; color: var(--cream); text-shadow: 0 2px 0 #3a1c50, 0 0 8px #2a1650; } #king[hidden] { display: none; }
+#king div { height: 17px; margin-top: 4px; border-radius: 99px; background: #2a1650; border: 3px solid var(--cream); overflow: hidden; } #king i { display: block; height: 100%; border-radius: 99px; background: linear-gradient(#ff8a9a, #e5304f); transform-origin: 0 50%; transition: transform .18s; }
+#dentip { position: fixed; z-index: 2; left: 50%; bottom: 20px; transform: translateX(-50%); margin: 0; padding: 10px 20px; border-radius: 99px; background: var(--cream); color: var(--ink); font-weight: 800; font-size: 18px; white-space: nowrap; box-shadow: 0 4px 0 #c99a5c, 0 8px 16px #2a163044; opacity: 0; transition: opacity .4s; pointer-events: none; }
+.den #dentip.on { opacity: 1; }
+body.den #view { cursor: crosshair; }
+.den #toast { top: 25%; }
+@media (max-width: 760px) and (max-aspect-ratio: 1) { #den { top: 104px; } #hearts svg { width: 34px; height: 31px; } .den #toast { top: 27%; } #dentip { bottom: 84px; font-size: 15px; padding: 9px 16px; white-space: normal; width: max-content; max-width: 92vw; box-sizing: border-box; text-align: center; border-radius: 20px; } }
+@media (max-height: 480px) { #den { top: 10px; gap: 5px; } #hearts svg { width: 30px; height: 27px; } #king { font-size: 15px; } #king div { height: 13px; margin-top: 2px; } #king { width: 32vw; } #dentip { bottom: 8px; font-size: 13px; padding: 7px 12px; } }
+.over #den { display: none; }
