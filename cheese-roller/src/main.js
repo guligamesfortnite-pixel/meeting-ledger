@@ -246,7 +246,7 @@ function denEvent(e) {
   if (what === 'enter') { holding = false; charge = 0; buffered = null; point.on = false; trail.clear(); setLand(KINGDOM); cam.den = 0; vision.color('#1b0d38'); vision.burst = 0; vision.veil = 1; player.lane = 0; ui.toast('The Cats\u2019 Kingdom!'); sound.play('meow', 0.5); sound.play('warp'); book.find('w17'); book.find('cat'); ui.tip(touchy() ? 'Tap the cats to melt them. Swipe to dodge.' : 'Click the cats to melt them. Dodge with the arrow keys.'); return; }
   if (state !== 'play') return; kingdom.hear(e);
   if (what === 'wave') { if (e.n) { ui.toast('More cats!'); ui.tip(''); } else ui.toast(SHOTS[level.cheeseOn].say); sound.play('meow', 1); }
-  if (what === 'king') { ui.toast('The Cat King!'); ui.tip(''); sound.play('meow', 0.42); shake = 0.4; }
+  if (what === 'king') { ui.tip(''); sound.play('meow', 0.42); shake = 0.4; }
   if (what === 'shoot') { sound.play('shoot'); hero.impulse(-1.5); }
   if (what === 'splat') { sound.play('splat', e.cat ? 1 : 0); }
   if (what === 'beaten') { const c = e.cat; sound.play('pop'); sound.play('meow', c.kind === 'king' ? 0.4 : c.kind === 'knight' ? 0.75 : 1.2); if (!c.called) { streak++; ui.pop(); } if (c.kind === 'king') { shake = 0.7; timeScale = 0.35; } }
